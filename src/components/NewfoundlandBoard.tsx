@@ -197,7 +197,7 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
       {/* Subtle Compass & Title Cartouche inside container */}
       <svg
         viewBox="-385 -345 770 635"
-        className="w-full h-full max-h-[76vh] object-contain"
+        className="w-full h-full max-h-none lg:max-h-[76vh] object-contain"
         role="img"
         aria-label="Island of Newfoundland Settlers board"
       >

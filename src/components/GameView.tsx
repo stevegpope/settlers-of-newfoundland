@@ -1238,6 +1238,412 @@ export const GameView: React.FC<GameViewProps> = ({
         </aside>
       </main>
 
+      {/* Mobile Bottom Sheets */}
+      {mobileSheet && (
+        <div
+          className="lg:hidden fixed inset-0 z-40 flex flex-col justify-end bg-[#07131E]/65 backdrop-blur-xs"
+          onClick={() => setMobileSheet(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={mobileSheetTitle}
+            data-testid={`mobile-sheet-${mobileSheet}`}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-h-[82dvh] overflow-y-auto rounded-t-2xl bg-[#FAF6EE] border-t border-[#DED3BD] px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-2xl"
+          >
+            <div className="sticky top-0 z-10 -mx-4 bg-[#FAF6EE]/95 px-4 pt-2.5 pb-2 backdrop-blur">
+              <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[#CFC3AB]" />
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-base font-bold text-[#152432]">
+                  {mobileSheetTitle}
+                </h2>
+                <button
+                  type="button"
+                  aria-label="Close menu"
+                  onClick={() => setMobileSheet(null)}
+                  className="rounded-lg p-1.5 text-[#4A5563] hover:bg-[#EDE6D6] transition-colors"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            {mobileSheet === 'players' && (
+              <div className="space-y-3 pt-1">
+                <div className="divide-y divide-[#E6DEC9] rounded-xl border border-[#E5DEC9] bg-white">
+                  {state.players.map((p) => {
+                    const isTurn = activePlayer?.id === p.id;
+                    const isViewer = myPlayer?.id === p.id;
+                    const publicVp = getPublicVictoryPoints(state, p.id);
+                    const totalVp = isViewer ? getTotalVictoryPoints(state, p.id) : publicVp;
+                    const cardCount =
+                      typeof p.hiddenResourceCount === 'number'
+                        ? p.hiddenResourceCount
+                        : totalResources(p.resources);
+                    const hasLongest = state.longestRoadPlayerId === p.id;
+                    const hasArmy = state.largestArmyPlayerId === p.id;
+                    return (
+                      <div
+                        key={p.id}
+                        className={`flex items-center justify-between gap-3 px-3 py-2.5 ${
+                          isTurn ? 'font-semibold' : ''
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="h-2.5 w-2.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: PLAYER_COLOR_META[p.color].hex }}
+                            />
+                            <span className="truncate text-sm text-[#152432]">
+                              {p.name}
+                              {isViewer ? ' (You)' : ''}
+                            </span>
+                            {isTurn && (
+                              <span className="shrink-0 text-[11px] font-semibold text-[#C26D2D]">
+                                · Turn
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 font-mono-num text-[11px] text-[#5E6C7A]">
+                            {cardCount} cards · {p.knightsPlayed} knights · {p.longestRoadLength}{' '}
+                            road
+                            {hasLongest ? ' · Longest Road (+2)' : ''}
+                            {hasArmy ? ' · Largest Army (+2)' : ''}
+                            {mode === 'online' && p.connected === false ? ' · Offline' : ''}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right font-mono-num">
+                          <div className="text-sm font-bold text-[#152432]">{publicVp} VP</div>
+                          {isViewer && totalVp > publicVp && (
+                            <div className="text-[10px] text-[#647280]">
+                              {totalVp} w/ secret
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="text-center font-mono-num text-[11px] text-[#647280]">
+                  Goal: 10 VP · Dev Deck: {deckRemaining}
+                </div>
+              </div>
+            )}
+
+            {mobileSheet === 'hand' &&
+              (myPlayer ? (
+                <div className="space-y-3 pt-1">
+                  <div className="font-mono-num text-xs text-[#5E6C7A]">
+                    {totalResources(myPlayer.resources)} cards in hand
+                  </div>
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {RESOURCE_TYPES.map((res) => {
+                      const theme = RESOURCE_THEME[res];
+                      const count = myPlayer.resources[res];
+                      return (
+                        <div
+                          key={res}
+                          className="flex flex-col items-center justify-between gap-1 rounded-xl border p-2 text-center"
+                          style={{
+                            backgroundColor: theme.bg,
+                            borderColor: theme.border,
+                          }}
+                        >
+                          <ResourceIcon resource={res} size={20} />
+                          <div className="font-mono-num text-base font-bold leading-none text-[#152432]">
+                            {count}
+                          </div>
+                          <div className="w-full truncate text-[10px] font-medium text-[#344250]">
+                            {theme.label}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-2 border-t border-[#E5DEC9] pt-2">
+                    <div className="text-xs font-semibold text-[#4E5C6A]">
+                      Development Cards
+                    </div>
+                    {myPlayer.devCards.length === 0 ? (
+                      <p className="text-xs text-[#6E7B88]">No development cards yet.</p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {myPlayableDevCounts.counts.knight > 0 && (
+                          <button
+                            type="button"
+                            disabled={
+                              !isMyTurn ||
+                              state.playedDevCardThisTurn ||
+                              (state.subPhase !== 'ROLL_DICE' &&
+                                state.subPhase !== 'MAIN_ACTION')
+                            }
+                            onClick={() => {
+                              setMobileSheet(null);
+                              dispatchWithSound({ type: 'PLAY_KNIGHT' });
+                            }}
+                            className="w-full rounded-lg bg-[#17334D] px-3 py-2 text-left text-xs font-semibold text-white hover:bg-[#1F4466] disabled:opacity-40 transition-colors"
+                          >
+                            Play Knight ({myPlayableDevCounts.counts.knight})
+                          </button>
+                        )}
+                        {myPlayableDevCounts.counts.road_building > 0 && (
+                          <button
+                            type="button"
+                            disabled={
+                              !isMyTurn ||
+                              state.playedDevCardThisTurn ||
+                              state.subPhase !== 'MAIN_ACTION'
+                            }
+                            onClick={() => {
+                              setMobileSheet(null);
+                              dispatchWithSound({ type: 'PLAY_ROAD_BUILDING' });
+                            }}
+                            className="w-full rounded-lg bg-[#17334D] px-3 py-2 text-left text-xs font-semibold text-white hover:bg-[#1F4466] disabled:opacity-40 transition-colors"
+                          >
+                            Road Building ({myPlayableDevCounts.counts.road_building})
+                          </button>
+                        )}
+                        {myPlayableDevCounts.counts.year_of_plenty > 0 && (
+                          <button
+                            type="button"
+                            disabled={
+                              !isMyTurn ||
+                              state.playedDevCardThisTurn ||
+                              state.subPhase !== 'MAIN_ACTION'
+                            }
+                            onClick={() => {
+                              setMobileSheet(null);
+                              setShowYearOfPlentyModal(true);
+                            }}
+                            className="w-full rounded-lg bg-[#17334D] px-3 py-2 text-left text-xs font-semibold text-white hover:bg-[#1F4466] disabled:opacity-40 transition-colors"
+                          >
+                            Year of Plenty ({myPlayableDevCounts.counts.year_of_plenty})
+                          </button>
+                        )}
+                        {myPlayableDevCounts.counts.monopoly > 0 && (
+                          <button
+                            type="button"
+                            disabled={
+                              !isMyTurn ||
+                              state.playedDevCardThisTurn ||
+                              state.subPhase !== 'MAIN_ACTION'
+                            }
+                            onClick={() => {
+                              setMobileSheet(null);
+                              setShowMonopolyModal(true);
+                            }}
+                            className="w-full rounded-lg bg-[#17334D] px-3 py-2 text-left text-xs font-semibold text-white hover:bg-[#1F4466] disabled:opacity-40 transition-colors"
+                          >
+                            Monopoly ({myPlayableDevCounts.counts.monopoly})
+                          </button>
+                        )}
+                        {myPlayableDevCounts.counts.victory_point > 0 && (
+                          <span className="block py-1 text-xs font-medium text-[#4E5C6A]">
+                            {myPlayableDevCounts.counts.victory_point} Victory Point card
+                            {myPlayableDevCounts.counts.victory_point > 1 ? 's' : ''}
+                            {' '}(auto-counted)
+                          </span>
+                        )}
+                        {(myPlayableDevCounts.waitingNextTurn.knight > 0 ||
+                          myPlayableDevCounts.waitingNextTurn.road_building > 0 ||
+                          myPlayableDevCounts.waitingNextTurn.year_of_plenty > 0 ||
+                          myPlayableDevCounts.waitingNextTurn.monopoly > 0) && (
+                          <span className="block py-1 text-xs text-[#6E7B88]">
+                            Newly bought cards unlock next turn
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p className="pt-1 text-sm text-[#5E6C7A]">No hand available.</p>
+              ))}
+
+            {mobileSheet === 'build' &&
+              (myPlayer ? (
+                <div className="space-y-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={!canAffordRoad}
+                    onClick={() => {
+                      setBuildMode(buildMode === 'road' ? 'none' : 'road');
+                      setPendingSpot(null);
+                      setMobileSheet(null);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors disabled:opacity-40 ${
+                      buildMode === 'road'
+                        ? 'bg-[#17334D] text-white border-[#17334D]'
+                        : 'bg-white text-[#152432] border-[#D4C8B0] hover:bg-[#F3ECE0]'
+                    }`}
+                  >
+                    <span>
+                      <span className="block text-sm font-semibold">Build Road</span>
+                      <span className="block text-[11px] opacity-75">1 Lumber · 1 Brick</span>
+                    </span>
+                    <span className="font-mono-num text-xs opacity-75">
+                      {PIECE_LIMITS.road - myPlayer.roadsBuilt} left
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canAffordSettlement}
+                    onClick={() => {
+                      setBuildMode(buildMode === 'settlement' ? 'none' : 'settlement');
+                      setPendingSpot(null);
+                      setMobileSheet(null);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors disabled:opacity-40 ${
+                      buildMode === 'settlement'
+                        ? 'bg-[#17334D] text-white border-[#17334D]'
+                        : 'bg-white text-[#152432] border-[#D4C8B0] hover:bg-[#F3ECE0]'
+                    }`}
+                  >
+                    <span>
+                      <span className="block text-sm font-semibold">Settlement</span>
+                      <span className="block text-[11px] opacity-75">
+                        1 Lum · 1 Brk · 1 Wol · 1 Grn
+                      </span>
+                    </span>
+                    <span className="font-mono-num text-xs opacity-75">
+                      {PIECE_LIMITS.settlement - myPlayer.settlementsBuilt} left
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canAffordCity}
+                    onClick={() => {
+                      setBuildMode(buildMode === 'city' ? 'none' : 'city');
+                      setPendingSpot(null);
+                      setMobileSheet(null);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors disabled:opacity-40 ${
+                      buildMode === 'city'
+                        ? 'bg-[#17334D] text-white border-[#17334D]'
+                        : 'bg-white text-[#152432] border-[#D4C8B0] hover:bg-[#F3ECE0]'
+                    }`}
+                  >
+                    <span>
+                      <span className="block text-sm font-semibold">Upgrade City</span>
+                      <span className="block text-[11px] opacity-75">2 Grain · 3 Ore</span>
+                    </span>
+                    <span className="font-mono-num text-xs opacity-75">
+                      {PIECE_LIMITS.city - myPlayer.citiesBuilt} left
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!canBuyDevCard}
+                    onClick={() => {
+                      dispatchWithSound({ type: 'BUY_DEV_CARD' });
+                      setMobileSheet(null);
+                    }}
+                    className="flex w-full items-center justify-between rounded-xl border border-[#D4C8B0] bg-white px-3.5 py-2.5 text-left text-[#152432] hover:bg-[#F3ECE0] disabled:opacity-40 transition-colors"
+                  >
+                    <span>
+                      <span className="block text-sm font-semibold">Buy Dev Card</span>
+                      <span className="block text-[11px] opacity-75">1 Wool · 1 Grain · 1 Ore</span>
+                    </span>
+                    <span className="font-mono-num text-xs opacity-60">
+                      {deckRemaining} left
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!isMyTurn || state.subPhase !== 'MAIN_ACTION'}
+                    onClick={() => {
+                      dispatchWithSound({ type: 'END_TURN' });
+                      setMobileSheet(null);
+                    }}
+                    className="mt-2 w-full rounded-xl bg-[#C26D2D] px-4 py-3 text-sm font-semibold text-white hover:bg-[#AD5E23] disabled:opacity-40 transition-colors"
+                  >
+                    End Turn
+                  </button>
+                </div>
+              ) : (
+                <p className="pt-1 text-sm text-[#5E6C7A]">No player available.</p>
+              ))}
+
+            {mobileSheet === 'log' && (
+              <div className="space-y-1.5 pt-1 text-xs text-[#3A4856]">
+                {state.logs.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="rounded-lg border border-[#EDE6D6] bg-white/70 px-2.5 py-1.5 leading-snug"
+                  >
+                    <span className="mr-1.5 font-mono-num text-[#6E7B88]">T{entry.turn}</span>
+                    <span>{entry.message}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {mobileSheet === 'menu' && (
+              <div className="space-y-2 pt-1">
+                <button
+                  type="button"
+                  data-testid="mobile-menu-save"
+                  onClick={() => {
+                    setMobileSheet(null);
+                    setSaveName(`Turn ${state.turnNumber} · Newfoundland`);
+                    setShowSaveModal(true);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl border border-[#E5DEC9] bg-white px-3.5 py-2.5 text-left text-sm font-semibold text-[#152432] hover:bg-[#F3ECE0] transition-colors"
+                >
+                  <Save className="h-4 w-4 text-[#4A5A6A]" />
+                  <span>Save Game</span>
+                  <span className="ml-auto text-[11px] font-normal text-[#6E7B88]">Device</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="mobile-menu-rules"
+                  onClick={() => {
+                    setMobileSheet(null);
+                    onOpenRules();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl border border-[#E5DEC9] bg-white px-3.5 py-2.5 text-left text-sm font-semibold text-[#152432] hover:bg-[#F3ECE0] transition-colors"
+                >
+                  <BookOpen className="h-4 w-4 text-[#4A5A6A]" />
+                  <span>Game Rules</span>
+                  <span className="ml-auto text-[11px] font-normal text-[#6E7B88]">How to play</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="mobile-menu-sound"
+                  onClick={toggleMute}
+                  className="flex w-full items-center gap-3 rounded-xl border border-[#E5DEC9] bg-white px-3.5 py-2.5 text-left text-sm font-semibold text-[#152432] hover:bg-[#F3ECE0] transition-colors"
+                >
+                  {muted ? (
+                    <VolumeX className="h-4 w-4 text-[#4A5A6A]" />
+                  ) : (
+                    <Volume2 className="h-4 w-4 text-[#4A5A6A]" />
+                  )}
+                  <span>{muted ? 'Turn Sound On' : 'Mute Sound'}</span>
+                  <span className="ml-auto text-[11px] font-normal text-[#6E7B88]">
+                    {muted ? 'Off' : 'On'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="mobile-menu-leave"
+                  onClick={() => {
+                    setMobileSheet(null);
+                    onLeaveGame();
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl border border-[#E6B2AF] bg-[#FDF2F1] px-3.5 py-2.5 text-left text-sm font-semibold text-[#9B2822] hover:bg-[#F7E0DE] transition-colors"
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Leave Game</span>
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Pass & Play Privacy Curtain */}
       {showPrivacyCurtain && myPlayer && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#071521]/95 p-6 backdrop-blur-sm">
