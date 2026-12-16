@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
+  Check,
   Coins,
   Dices,
   Download,
@@ -109,6 +110,11 @@ export const GameView: React.FC<GameViewProps> = ({
   onClearError,
 }) => {
   const [buildMode, setBuildMode] = useState<BoardBuildMode>('none');
+  // A highlighted spot the player picked on the board but has not confirmed yet.
+  const [pendingSpot, setPendingSpot] = useState<{
+    kind: 'vertex' | 'edge';
+    id: string;
+  } | null>(null);
   const [muted, setMuted] = useState<boolean>(() => isSoundMuted());
   const [showTradeModal, setShowTradeModal] = useState(false);
   const [tradeTab, setTradeTab] = useState<'bank' | 'player'>('bank');
@@ -161,9 +167,10 @@ export const GameView: React.FC<GameViewProps> = ({
   const myPlayer = state.players.find((p) => p.id === actingLocalPlayerId) || null;
   const isMyTurn = Boolean(myPlayer && activePlayer && myPlayer.id === activePlayer.id);
 
-  // Reset build mode when subphase or turn changes
+  // Reset build mode and any unconfirmed spot when subphase or turn changes
   useEffect(() => {
     setBuildMode('none');
+    setPendingSpot(null);
   }, [state.subPhase, state.currentPlayerIndex]);
 
   // Trigger gentle audio feedback when dice/phase changes
@@ -228,6 +235,34 @@ export const GameView: React.FC<GameViewProps> = ({
 
   const canMoveRobber = Boolean(isMyTurn && state.subPhase === 'MOVE_ROBBER');
 
+  const pendingConfirmLabel = !pendingSpot
+    ? ''
+    : pendingSpot.kind === 'edge'
+      ? state.subPhase === 'ROAD_BUILDING'
+        ? 'Place free road?'
+        : state.subPhase === 'SETUP_ROAD'
+          ? 'Place road here?'
+          : 'Build road here?'
+      : buildMode === 'city'
+        ? 'Upgrade to city?'
+        : state.subPhase === 'SETUP_SETTLEMENT'
+          ? 'Place settlement here?'
+          : 'Build settlement here?';
+
+  const pendingConfirmPrompt = pendingSpot
+    ? pendingSpot.kind === 'edge'
+      ? state.subPhase === 'ROAD_BUILDING'
+        ? 'Confirm to place your free road — or pick another edge'
+        : state.subPhase === 'SETUP_ROAD'
+          ? 'Confirm to place your starting road — or pick another edge'
+          : 'Confirm to build this road — or pick another edge'
+      : buildMode === 'city'
+        ? 'Confirm to upgrade this settlement to a city — or pick another one'
+        : state.subPhase === 'SETUP_SETTLEMENT'
+          ? 'Confirm to place your starting settlement — or pick another corner'
+          : 'Confirm to build this settlement — or pick another corner'
+    : null;
+
   const dispatchWithSound = (action: GameAction) => {
     onClearError();
     if (
@@ -246,28 +281,81 @@ export const GameView: React.FC<GameViewProps> = ({
     onDispatchAction(action);
   };
 
+  // Placement is two-step: clicking a highlighted spot selects it, then the
+  // player confirms (Confirm button, or Enter; Cancel button or Esc backs out).
   const handleSelectVertex = (vertexId: string) => {
-    if (!isMyTurn) return;
-    if (state.subPhase === 'SETUP_SETTLEMENT' || buildMode === 'settlement') {
-      dispatchWithSound({ type: 'PLACE_SETTLEMENT', vertexId });
-      setBuildMode('none');
-    } else if (buildMode === 'city') {
-      dispatchWithSound({ type: 'UPGRADE_CITY', vertexId });
-      setBuildMode('none');
-    }
+    if (!isMyTurn || !validVertexIds.has(vertexId)) return;
+    const canPlace =
+      state.subPhase === 'SETUP_SETTLEMENT' ||
+      (state.subPhase === 'MAIN_ACTION' &&
+        (buildMode === 'settlement' || buildMode === 'city'));
+    if (!canPlace) return;
+    onClearError();
+    setPendingSpot({ kind: 'vertex', id: vertexId });
   };
 
   const handleSelectEdge = (edgeId: string) => {
-    if (!isMyTurn) return;
-    if (
+    if (!isMyTurn || !validEdgeIds.has(edgeId)) return;
+    const canPlace =
       state.subPhase === 'SETUP_ROAD' ||
       state.subPhase === 'ROAD_BUILDING' ||
-      buildMode === 'road'
-    ) {
-      dispatchWithSound({ type: 'PLACE_ROAD', edgeId });
+      (state.subPhase === 'MAIN_ACTION' && buildMode === 'road');
+    if (!canPlace) return;
+    onClearError();
+    setPendingSpot({ kind: 'edge', id: edgeId });
+  };
+
+  const confirmPendingSpot = () => {
+    if (!pendingSpot) return;
+    if (pendingSpot.kind === 'vertex') {
+      const vertexId = pendingSpot.id;
+      if (state.subPhase === 'SETUP_SETTLEMENT' || buildMode === 'settlement') {
+        dispatchWithSound({ type: 'PLACE_SETTLEMENT', vertexId });
+        setBuildMode('none');
+      } else if (buildMode === 'city') {
+        dispatchWithSound({ type: 'UPGRADE_CITY', vertexId });
+        setBuildMode('none');
+      }
+    } else {
+      dispatchWithSound({ type: 'PLACE_ROAD', edgeId: pendingSpot.id });
       setBuildMode('none');
     }
+    setPendingSpot(null);
   };
+
+  const cancelPendingSpot = () => {
+    setPendingSpot(null);
+  };
+
+  useEffect(() => {
+    if (!pendingSpot) return;
+    if (showTradeModal || showSaveModal || showYearOfPlentyModal || showMonopolyModal) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.repeat) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName ?? '';
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
+      if (event.key === 'Enter') {
+        // Let a focused button handle Enter natively
+        if (tag === 'BUTTON') return;
+        event.preventDefault();
+        confirmPendingSpot();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        cancelPendingSpot();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    pendingSpot,
+    state.subPhase,
+    buildMode,
+    showTradeModal,
+    showSaveModal,
+    showYearOfPlentyModal,
+    showMonopolyModal,
+  ]);
 
   const handleSelectHex = (hexId: string) => {
     if (!canMoveRobber) return;
@@ -313,11 +401,13 @@ export const GameView: React.FC<GameViewProps> = ({
       }
     }
 
+    if (pendingSpot) return pendingConfirmPrompt || '';
+
     switch (state.subPhase) {
       case 'SETUP_SETTLEMENT':
-        return 'Your turn — Click a highlighted coastal or inland corner to place your settlement';
+        return 'Your turn — Click a highlighted coastal or inland corner, then Confirm to place your settlement';
       case 'SETUP_ROAD':
-        return 'Click a dashed edge touching your new settlement to place a road';
+        return 'Click a dashed edge touching your new settlement, then Confirm to place your road';
       case 'ROLL_DICE':
         return 'Your turn — Roll the dice (or play a Knight card first)';
       case 'MOVE_ROBBER':
@@ -325,13 +415,13 @@ export const GameView: React.FC<GameViewProps> = ({
       case 'STEAL':
         return 'Choose an adjacent player to draw 1 random resource card from';
       case 'ROAD_BUILDING':
-        return `Road Building — Place ${state.roadBuildingRemaining} more free road${
+        return `Road Building — Pick an edge, then Confirm to place ${state.roadBuildingRemaining} more free road${
           state.roadBuildingRemaining === 1 ? '' : 's'
         }`;
       case 'MAIN_ACTION':
-        if (buildMode === 'road') return 'Click a highlighted edge to build a road';
-        if (buildMode === 'settlement') return 'Click a highlighted corner to build a settlement';
-        if (buildMode === 'city') return 'Click one of your settlements to upgrade to a city';
+        if (buildMode === 'road') return 'Click a highlighted edge, then Confirm to build a road';
+        if (buildMode === 'settlement') return 'Click a highlighted corner, then Confirm to build a settlement';
+        if (buildMode === 'city') return 'Click one of your settlements, then Confirm to upgrade to a city';
         return 'Trade, build, play a Development Card, or End Turn';
       default:
         return '';
@@ -584,7 +674,7 @@ export const GameView: React.FC<GameViewProps> = ({
           )}
 
           {/* Newfoundland SVG Board */}
-          <div className="flex-1 min-h-[420px]">
+          <div className="flex-1 min-h-[420px] relative">
             <NewfoundlandBoard
               state={state}
               yourPlayerId={myPlayer?.id || null}
@@ -592,10 +682,46 @@ export const GameView: React.FC<GameViewProps> = ({
               validVertexIds={validVertexIds}
               validEdgeIds={validEdgeIds}
               canMoveRobber={canMoveRobber}
+              selectedVertexId={pendingSpot?.kind === 'vertex' ? pendingSpot.id : null}
+              selectedEdgeId={pendingSpot?.kind === 'edge' ? pendingSpot.id : null}
               onSelectVertex={handleSelectVertex}
               onSelectEdge={handleSelectEdge}
               onSelectHex={handleSelectHex}
             />
+            {pendingSpot && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-5 z-10 flex justify-center px-3">
+                <div
+                  data-testid="confirm-placement-bar"
+                  role="dialog"
+                  aria-label="Confirm placement"
+                  className="pointer-events-auto flex items-center gap-1.5 sm:gap-2.5 rounded-full bg-[#081726]/90 backdrop-blur-md border border-[#DFC89A]/50 shadow-lg shadow-black/30 pl-3.5 sm:pl-5 pr-2 py-1.5 text-[#F7F3EA]"
+                >
+                  <span className="text-xs sm:text-sm font-semibold tracking-wide whitespace-nowrap">
+                    {pendingConfirmLabel}
+                  </span>
+                  <span className="hidden md:inline text-[11px] text-[#B5C5D6] whitespace-nowrap">
+                    Enter ↵ · Esc
+                  </span>
+                  <button
+                    type="button"
+                    data-testid="confirm-placement"
+                    onClick={confirmPendingSpot}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#DFC89A] text-[#16222E] pl-3 pr-3.5 py-1.5 text-xs font-bold uppercase tracking-wide hover:bg-[#EFDDB8] active:scale-[0.98] transition-colors"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    Confirm
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="cancel-placement"
+                    onClick={cancelPendingSpot}
+                    className="rounded-full px-2.5 py-1.5 text-xs font-semibold text-[#C7D3E0] hover:text-white hover:bg-white/10 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -711,7 +837,10 @@ export const GameView: React.FC<GameViewProps> = ({
                   <button
                     type="button"
                     disabled={!canAffordRoad}
-                    onClick={() => setBuildMode(buildMode === 'road' ? 'none' : 'road')}
+                    onClick={() => {
+                      setBuildMode(buildMode === 'road' ? 'none' : 'road');
+                      setPendingSpot(null);
+                    }}
                     className={`px-3 py-2.5 rounded-lg border text-left transition-colors disabled:opacity-40 ${
                       buildMode === 'road'
                         ? 'bg-[#17334D] text-white border-[#17334D]'
@@ -730,9 +859,10 @@ export const GameView: React.FC<GameViewProps> = ({
                   <button
                     type="button"
                     disabled={!canAffordSettlement}
-                    onClick={() =>
-                      setBuildMode(buildMode === 'settlement' ? 'none' : 'settlement')
-                    }
+                    onClick={() => {
+                      setBuildMode(buildMode === 'settlement' ? 'none' : 'settlement');
+                      setPendingSpot(null);
+                    }}
                     className={`px-3 py-2.5 rounded-lg border text-left transition-colors disabled:opacity-40 ${
                       buildMode === 'settlement'
                         ? 'bg-[#17334D] text-white border-[#17334D]'
@@ -753,7 +883,10 @@ export const GameView: React.FC<GameViewProps> = ({
                   <button
                     type="button"
                     disabled={!canAffordCity}
-                    onClick={() => setBuildMode(buildMode === 'city' ? 'none' : 'city')}
+                    onClick={() => {
+                      setBuildMode(buildMode === 'city' ? 'none' : 'city');
+                      setPendingSpot(null);
+                    }}
                     className={`px-3 py-2.5 rounded-lg border text-left transition-colors disabled:opacity-40 ${
                       buildMode === 'city'
                         ? 'bg-[#17334D] text-white border-[#17334D]'
