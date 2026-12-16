@@ -462,7 +462,20 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
           if (!edge.roadPlayerId) return null;
           const color = playerColorMap.get(edge.roadPlayerId) || '#C83E37';
           return (
-            <g key={edge.id} pointerEvents="none" filter="url(#softShadow)">
+            // No SVG filter on this group: a vertical road has a zero-width
+            // bounding box, so an objectBoundingBox filter region collapses
+            // and the road disappears. Draw an explicit offset shadow instead.
+            <g key={edge.id} pointerEvents="none">
+              <line
+                x1={edge.x1}
+                y1={edge.y1 + 1.5}
+                x2={edge.x2}
+                y2={edge.y2 + 1.5}
+                stroke="#040D16"
+                strokeOpacity="0.4"
+                strokeWidth="10.5"
+                strokeLinecap="round"
+              />
               <line
                 x1={edge.x1}
                 y1={edge.y1}
