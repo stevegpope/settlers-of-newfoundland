@@ -492,6 +492,7 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
             return (
               <g
                 key={`target_${edge.id}`}
+                data-testid={`edge-target-${edge.id}`}
                 onClick={() => onSelectEdge(edge.id)}
                 className="cursor-pointer group"
               >
@@ -623,6 +624,7 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
             return (
               <g
                 key={`vtarget_${vertex.id}`}
+                data-testid={`vertex-target-${vertex.id}`}
                 transform={`translate(${vertex.x}, ${vertex.y})`}
                 onClick={() => onSelectVertex(vertex.id)}
                 className="cursor-pointer group"
