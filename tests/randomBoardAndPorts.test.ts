@@ -20,9 +20,7 @@ const PLAYERS = [
 function hexesAdjacent(a: HexTile, b: HexTile): boolean {
   const dq = a.q - b.q;
   const dr = a.r - b.r;
-  return dq === 0 && (dr === 1 || dr === -1)
-    ? false
-    : (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2 === 1;
+  return (Math.abs(dq) + Math.abs(dr) + Math.abs(dq + dr)) / 2 === 1;
 }
 
 test('stock and shuffled boards keep the standard Catan terrain and number mix', () => {
