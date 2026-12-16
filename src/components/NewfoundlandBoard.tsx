@@ -497,6 +497,12 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
                 onClick={() => onSelectEdge(edge.id)}
                 className="cursor-pointer group"
               >
+                <circle
+                  cx={(edge.x1 + edge.x2) / 2}
+                  cy={(edge.y1 + edge.y2) / 2}
+                  r="10"
+                  fill="transparent"
+                />
                 <line
                   x1={edge.x1}
                   y1={edge.y1}
