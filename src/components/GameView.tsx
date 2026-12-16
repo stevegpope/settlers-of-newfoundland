@@ -11,7 +11,6 @@ import {
   Menu as MenuIcon,
   Save,
   ScrollText,
-  Smartphone,
   Users,
   Volume2,
   VolumeX,
@@ -145,7 +144,6 @@ export const GameView: React.FC<GameViewProps> = ({
   const [mobileSheet, setMobileSheet] = useState<
     null | 'players' | 'hand' | 'build' | 'log' | 'menu'
   >(null);
-  const [showRotatePrompt, setShowRotatePrompt] = useState(true);
 
   // Pass-and-play privacy curtain tracking
   const activePlayer = state.players[state.currentPlayerIndex];
@@ -540,26 +538,6 @@ export const GameView: React.FC<GameViewProps> = ({
 
   return (
     <div className="h-dvh lg:h-auto lg:min-h-screen bg-[#0B1E30] text-[#1A242F] flex flex-col overflow-hidden lg:overflow-visible">
-      {/* Mobile Portrait Suggest Landscape */}
-      {showRotatePrompt && (
-        <div className="lg:hidden portrait:flex landscape:hidden fixed inset-0 z-50 flex-col items-center justify-center gap-4 bg-[#07131E]/95 px-6 text-center backdrop-blur-md">
-          <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#DFC89A]/15 text-[#DFC89A]">
-            <Smartphone className="h-10 w-10 -rotate-90" />
-          </div>
-          <div className="space-y-1.5">
-            <h2 className="font-display text-2xl font-bold text-[#F7F3EA]">Turn your phone sideways</h2>
-            <p className="text-sm text-[#A8B8C8]">The board and table fit best in landscape.</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowRotatePrompt(false)}
-            className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-[#E2E8F0] hover:bg-white/15 transition-colors"
-          >
-            Play in portrait anyway
-          </button>
-        </div>
-      )}
-
       {/* Top Bar */}
       <header className="w-full shrink-0 border-b border-white/10 bg-[#081726]/95 px-3 py-1.5 lg:px-6 lg:py-3 flex items-center justify-between gap-2 lg:gap-4">
         {/* Mobile Compact Bar */}
@@ -656,11 +634,11 @@ export const GameView: React.FC<GameViewProps> = ({
       </header>
 
       {/* Main Tabletop Grid */}
-      <main className="flex-1 min-h-0 max-w-[1440px] w-full mx-auto p-2 lg:p-5 flex flex-row lg:grid lg:grid-cols-12 gap-2 lg:gap-4 items-stretch lg:items-stretch">
+      <main className="flex-1 min-h-0 max-w-[1440px] w-full mx-auto p-0 max-lg:landscape:p-2 lg:p-5 flex flex-col max-lg:landscape:flex-row lg:grid lg:grid-cols-12 gap-1.5 max-lg:landscape:gap-2 lg:gap-4 items-stretch">
         {/* Left/Center Board Stage */}
         <div className="lg:col-span-8 flex flex-1 lg:flex-none flex-col gap-1.5 lg:gap-3 min-w-0 min-h-0">
           {/* Prompt & Dice Strip */}
-          <div className="shrink-0 rounded-xl bg-[#FAF6EE] border border-[#DED3BD] px-2.5 py-1.5 lg:px-4 lg:py-3 flex items-center justify-between gap-2 lg:gap-3 shadow-md">
+          <div className="shrink-0 mx-1.5 max-lg:landscape:mx-0 lg:mx-0 rounded-xl bg-[#FAF6EE] border border-[#DED3BD] px-2.5 py-1.5 lg:px-4 lg:py-3 flex items-center justify-between gap-2 lg:gap-3 shadow-md">
             <div className="flex items-center gap-2 lg:gap-3 min-w-0 flex-1">
               {activePlayer && (
                 <span
@@ -773,7 +751,7 @@ export const GameView: React.FC<GameViewProps> = ({
 
           {/* Newfoundland SVG Board */}
           <div
-            className="flex-1 min-h-0 relative rounded-2xl overflow-hidden"
+            className="flex-1 min-h-0 relative overflow-hidden rounded-none max-lg:landscape:rounded-2xl lg:rounded-2xl"
             style={{
               background:
                 'radial-gradient(ellipse at center, #163957 0%, #0E273F 62%, #091A2B 100%)',
@@ -832,35 +810,35 @@ export const GameView: React.FC<GameViewProps> = ({
         {/* Mobile Icon Rail */}
         <nav
           aria-label="Game menus"
-          className="lg:hidden shrink-0 flex flex-col items-center justify-center gap-1.5 w-12"
+          className="lg:hidden shrink-0 flex items-center justify-center gap-1.5 w-full rounded-t-2xl border-t border-white/10 bg-[#081726]/95 px-1.5 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom))] max-lg:landscape:flex-col max-lg:landscape:w-12 max-lg:landscape:rounded-none max-lg:landscape:border-t-0 max-lg:landscape:bg-transparent max-lg:landscape:p-0"
         >
           <button
             type="button"
             data-testid="mobile-nav-players"
             aria-label="Players"
             onClick={() => setMobileSheet(mobileSheet === 'players' ? null : 'players')}
-            className={`relative flex h-12 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border transition-colors ${
+            className={`relative flex flex-1 min-w-0 h-11 flex-row items-center justify-center gap-1.5 rounded-xl border px-1.5 transition-colors max-lg:landscape:flex-none max-lg:landscape:h-12 max-lg:landscape:w-11 max-lg:landscape:flex-col max-lg:landscape:gap-0.5 max-lg:landscape:px-0 ${
               mobileSheet === 'players'
                 ? 'bg-[#DFC89A] text-[#16222E] border-[#DFC89A]'
                 : 'bg-white/10 text-[#D5E0EA] border-white/10 hover:bg-white/15'
             }`}
           >
-            <Users className="h-[18px] w-[18px]" />
-            <span className="text-[9px] font-semibold leading-none">Players</span>
+            <Users className="h-[18px] w-[18px] shrink-0" />
+            <span className="text-[10px] font-semibold leading-none">Players</span>
           </button>
           <button
             type="button"
             data-testid="mobile-nav-hand"
             aria-label="Your hand"
             onClick={() => setMobileSheet(mobileSheet === 'hand' ? null : 'hand')}
-            className={`relative flex h-12 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border transition-colors ${
+            className={`relative flex flex-1 min-w-0 h-11 flex-row items-center justify-center gap-1.5 rounded-xl border px-1.5 transition-colors max-lg:landscape:flex-none max-lg:landscape:h-12 max-lg:landscape:w-11 max-lg:landscape:flex-col max-lg:landscape:gap-0.5 max-lg:landscape:px-0 ${
               mobileSheet === 'hand'
                 ? 'bg-[#DFC89A] text-[#16222E] border-[#DFC89A]'
                 : 'bg-white/10 text-[#D5E0EA] border-white/10 hover:bg-white/15'
             }`}
           >
-            <Backpack className="h-[18px] w-[18px]" />
-            <span className="text-[9px] font-semibold leading-none">Hand</span>
+            <Backpack className="h-[18px] w-[18px] shrink-0" />
+            <span className="text-[10px] font-semibold leading-none">Hand</span>
             {myPlayer && totalResources(myPlayer.resources) > 0 && (
               <span className="absolute -top-1 -right-1 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C26D2D] px-0.5 font-mono-num text-[9px] font-bold text-white">
                 {totalResources(myPlayer.resources)}
@@ -872,7 +850,7 @@ export const GameView: React.FC<GameViewProps> = ({
             data-testid="mobile-nav-build"
             aria-label="Build"
             onClick={() => setMobileSheet(mobileSheet === 'build' ? null : 'build')}
-            className={`relative flex h-12 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border transition-colors ${
+            className={`relative flex flex-1 min-w-0 h-11 flex-row items-center justify-center gap-1.5 rounded-xl border px-1.5 transition-colors max-lg:landscape:flex-none max-lg:landscape:h-12 max-lg:landscape:w-11 max-lg:landscape:flex-col max-lg:landscape:gap-0.5 max-lg:landscape:px-0 ${
               mobileSheet === 'build'
                 ? 'bg-[#DFC89A] text-[#16222E] border-[#DFC89A]'
                 : buildMode !== 'none'
@@ -880,8 +858,8 @@ export const GameView: React.FC<GameViewProps> = ({
                   : 'bg-white/10 text-[#D5E0EA] border-white/10 hover:bg-white/15'
             }`}
           >
-            <Hammer className="h-[18px] w-[18px]" />
-            <span className="text-[9px] font-semibold leading-none">Build</span>
+            <Hammer className="h-[18px] w-[18px] shrink-0" />
+            <span className="text-[10px] font-semibold leading-none">Build</span>
           </button>
           <button
             type="button"
@@ -894,24 +872,24 @@ export const GameView: React.FC<GameViewProps> = ({
               setOfferWant(emptyHand());
               setShowTradeModal(true);
             }}
-            className="relative flex h-12 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border border-white/10 bg-white/10 text-[#D5E0EA] hover:bg-white/15 disabled:opacity-35 transition-colors"
+            className="relative flex flex-1 min-w-0 h-11 flex-row items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/10 px-1.5 text-[#D5E0EA] hover:bg-white/15 disabled:opacity-35 transition-colors max-lg:landscape:flex-none max-lg:landscape:h-12 max-lg:landscape:w-11 max-lg:landscape:flex-col max-lg:landscape:gap-0.5 max-lg:landscape:px-0"
           >
-            <Coins className="h-[18px] w-[18px]" />
-            <span className="text-[9px] font-semibold leading-none">Trade</span>
+            <Coins className="h-[18px] w-[18px] shrink-0" />
+            <span className="text-[10px] font-semibold leading-none">Trade</span>
           </button>
           <button
             type="button"
             data-testid="mobile-nav-log"
             aria-label="Table log"
             onClick={() => setMobileSheet(mobileSheet === 'log' ? null : 'log')}
-            className={`relative flex h-12 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border transition-colors ${
+            className={`relative flex flex-1 min-w-0 h-11 flex-row items-center justify-center gap-1.5 rounded-xl border px-1.5 transition-colors max-lg:landscape:flex-none max-lg:landscape:h-12 max-lg:landscape:w-11 max-lg:landscape:flex-col max-lg:landscape:gap-0.5 max-lg:landscape:px-0 ${
               mobileSheet === 'log'
                 ? 'bg-[#DFC89A] text-[#16222E] border-[#DFC89A]'
                 : 'bg-white/10 text-[#D5E0EA] border-white/10 hover:bg-white/15'
             }`}
           >
-            <ScrollText className="h-[18px] w-[18px]" />
-            <span className="text-[9px] font-semibold leading-none">Log</span>
+            <ScrollText className="h-[18px] w-[18px] shrink-0" />
+            <span className="text-[10px] font-semibold leading-none">Log</span>
           </button>
         </nav>
 
