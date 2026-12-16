@@ -61,10 +61,10 @@ const TERRAIN_PALETTE: Record<
     labelColor: '#EAF6FC',
   },
   desert: {
-    fill: '#D7C49E',
-    shade: '#BFA97E',
-    stroke: '#9E885F',
-    labelColor: '#4A3D26',
+    fill: '#3D7FA6',
+    shade: '#2D6688',
+    stroke: '#A9D5EA',
+    labelColor: '#EAF6FC',
   },
 };
 
@@ -157,15 +157,17 @@ const TerrainArtwork: React.FC<{ hex: HexTile }> = ({ hex }) => {
     case 'water':
     case 'desert':
       return (
-        <g opacity="0.45" pointerEvents="none">
-          <path
-            d={`M${x - 24},${y + 6} Q${x},${y - 8} ${x + 24},${y + 6}`}
-            stroke="#877049"
-            strokeWidth="2"
-            fill="none"
-          />
-          <circle cx={x - 12} cy={y - 14} r="2.2" fill="#877049" />
-          <circle cx={x + 14} cy={y - 10} r="1.8" fill="#877049" />
+        <g
+          opacity="0.55"
+          fill="none"
+          stroke="#D6EEF9"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          pointerEvents="none"
+        >
+          <path d={`M${x - 26},${y - 14} q7,-5 14,0 t14,0 t14,0 t14,0`} />
+          <path d={`M${x - 20},${y + 1} q7,-5 14,0 t14,0 t14,0`} />
+          <path d={`M${x - 14},${y + 16} q7,-5 14,0 t14,0`} />
         </g>
       );
   }
@@ -289,7 +291,7 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
           const edge = state.edges[harbor.edgeId];
           if (!edge) return null;
           return (
-            <g key={harbor.id} pointerEvents="none">
+            <g key={harbor.id} data-testid={`harbor-${harbor.id}`} pointerEvents="none">
               <line
                 x1={edge.x1}
                 y1={edge.y1}

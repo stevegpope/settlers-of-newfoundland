@@ -101,7 +101,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
                 {room.resumedFromSaveName
                   ? `Resuming Saved Game · ${room.resumedFromSaveName}`
                   : `${room.isOpen ? 'Open Online Room' : 'Private Code Room'} · ${
-                      room.mapVariant === 'stock' ? 'Stock Newfoundland Map' : 'Shuffled Map'
+                      room.mapVariant === 'stock' ? 'Classic Newfoundland Map' : 'Randomized Map'
                     }`}
               </div>
               <div className="flex items-baseline gap-3 mt-1">

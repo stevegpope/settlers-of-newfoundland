@@ -507,7 +507,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                             : 'text-[#556370] hover:text-[#152432]'
                         }`}
                       >
-                        Stock Layout
+                        Classic Layout
                       </button>
                       <button
                         type="button"
