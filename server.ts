@@ -633,7 +633,7 @@ async function startServer() {
         const finish = () => {
           if (done) return;
           done = true;
-          windowClearTimeout(timer);
+          clearTimeout(timer);
           if (session.waiter?.finish === finish) session.waiter = null;
           resolve();
         };

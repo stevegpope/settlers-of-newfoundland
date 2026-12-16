@@ -28,6 +28,13 @@ import {
 
 type AppScreen = 'LOBBY' | 'WAITING_ROOM' | 'GAME';
 
+type OnlineTransport = {
+  kind: 'ws' | 'http';
+  readonly readyState: number;
+  send(data: string): void;
+  close(): void;
+};
+
 export default function App() {
   const [screen, setScreen] = useState<AppScreen>('LOBBY');
   const [mode, setMode] = useState<'online' | 'local'>('online');
@@ -49,7 +56,8 @@ export default function App() {
     mapVariant: 'stock' | 'shuffled';
   } | null>(null);
 
-  const wsRef = useRef<WebSocket | null>(null);
+  const transportRef = useRef<OnlineTransport | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
   const pendingSaveMetaRef = useRef<{ name: string; downloadJson: boolean } | null>(null);
   const activeRoomCodeRef = useRef<string | null>(null);
 
@@ -83,124 +91,324 @@ export default function App() {
     []
   );
 
-  const connectSocket = useCallback((): Promise<WebSocket> => {
-    return new Promise((resolve, reject) => {
-      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-        resolve(wsRef.current);
+  const handleServerPayload = useCallback(
+    (raw: string) => {
+      let msg: ServerMessage;
+      try {
+        msg = JSON.parse(raw) as ServerMessage;
+      } catch {
         return;
       }
 
-      if (wsRef.current) {
-        wsRef.current.close();
+      if (msg.type === 'ERROR') {
+        setErrorMessage(msg.message);
+        return;
       }
 
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/ws`;
-      const ws = new WebSocket(wsUrl);
-      wsRef.current = ws;
+      if (msg.type === 'ROOM_JOINED') {
+        setErrorMessage(null);
+        setMode('online');
+        setRoom(msg.room);
+        setYourPlayerId(msg.yourPlayerId);
+        setYourSeatIndex(msg.yourSeatIndex);
+        // Sync room code to URL without reloading
+        const url = new URL(window.location.href);
+        url.searchParams.set('room', msg.code);
+        window.history.replaceState({}, '', url.toString());
 
+        if (msg.state) {
+          setGameState(msg.state);
+          setScreen('GAME');
+        } else {
+          setGameState(null);
+          setScreen('WAITING_ROOM');
+        }
+        return;
+      }
+
+      if (msg.type === 'ROOM_UPDATED') {
+        setRoom(msg.room);
+        setYourPlayerId(msg.yourPlayerId);
+        setYourSeatIndex(msg.yourSeatIndex);
+        return;
+      }
+
+      if (msg.type === 'STATE_UPDATE') {
+        setGameState(msg.state);
+        setYourPlayerId(msg.yourPlayerId);
+        setScreen('GAME');
+        return;
+      }
+
+      if (msg.type === 'SAVE_SNAPSHOT') {
+        const meta = pendingSaveMetaRef.current || {
+          name: `Turn ${msg.state.turnNumber} · Newfoundland`,
+          downloadJson: false,
+        };
+        pendingSaveMetaRef.current = null;
+        persistSaveSnapshot(msg.state, meta.name, meta.downloadJson);
+        autoSaveGame(msg.state);
+        setSavedGames(loadSavedGames());
+      }
+    },
+    [persistSaveSnapshot]
+  );
+
+  const connectSocket = useCallback((): Promise<OnlineTransport> => {
+    const scheduleReconnect = () => {
+      if (!activeRoomCodeRef.current || reconnectTimerRef.current !== null) return;
+      reconnectTimerRef.current = window.setTimeout(() => {
+        reconnectTimerRef.current = null;
+        const code = activeRoomCodeRef.current;
+        if (!code) return;
+        connectSocket()
+          .then((sock) => {
+            const payload: ClientMessage = {
+              type: 'JOIN_ROOM',
+              code,
+              playerName: getStoredPlayerName() || 'Settler',
+              clientToken,
+            };
+            sock.send(JSON.stringify(payload));
+          })
+          .catch(() => {
+            scheduleReconnect();
+          });
+      }, 1800);
+    };
+
+    const connectHttp = async (): Promise<OnlineTransport> => {
+      const response = await fetch('/api/transport/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      if (!response.ok) {
+        throw new Error('Could not connect to the multiplayer server.');
+      }
+      const payload = (await response.json()) as { id?: string };
+      if (!payload.id) {
+        throw new Error('Could not connect to the multiplayer server.');
+      }
+      const sessionId = payload.id;
+      let stopped = false;
+      let pollAbort: AbortController | null = null;
+      let sendChain: Promise<void> = Promise.resolve();
+      let transport: OnlineTransport;
+
+      const stop = (notifyServer: boolean) => {
+        if (stopped) return;
+        stopped = true;
+        pollAbort?.abort();
+        pollAbort = null;
+        if (transportRef.current === transport) transportRef.current = null;
+        if (notifyServer) {
+          void fetch('/api/transport/disconnect', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: sessionId }),
+            keepalive: true,
+          }).catch(() => {});
+        }
+      };
+
+      const dropAndReconnect = () => {
+        if (stopped) return;
+        stop(false);
+        scheduleReconnect();
+      };
+
+      transport = {
+        kind: 'http',
+        get readyState() {
+          return stopped ? WebSocket.CLOSED : WebSocket.OPEN;
+        },
+        send(data: string) {
+          if (stopped) return;
+          let message: ClientMessage;
+          try {
+            message = JSON.parse(data) as ClientMessage;
+          } catch {
+            return;
+          }
+          sendChain = sendChain
+            .then(async () => {
+              if (stopped) return;
+              const res = await fetch('/api/transport/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: sessionId, message }),
+              });
+              if (res.status === 404) throw new Error('Transport expired.');
+              if (!res.ok) throw new Error('Message send failed.');
+            })
+            .catch(() => {
+              dropAndReconnect();
+            });
+        },
+        close() {
+          stop(true);
+        },
+      };
+
+      const pollLoop = async () => {
+        while (!stopped) {
+          const controller = new AbortController();
+          pollAbort = controller;
+          let res: Response;
+          try {
+            res = await fetch(
+              `/api/transport/poll?id=${encodeURIComponent(sessionId)}&wait=15000`,
+              { method: 'GET', cache: 'no-store', signal: controller.signal }
+            );
+          } catch {
+            if (stopped) return;
+            await new Promise((resolve) => window.setTimeout(resolve, 600));
+            if (stopped) return;
+            dropAndReconnect();
+            return;
+          }
+          if (stopped) return;
+          if (res.status === 404) {
+            dropAndReconnect();
+            return;
+          }
+          if (!res.ok) {
+            await new Promise((resolve) => window.setTimeout(resolve, 1200));
+            continue;
+          }
+          let data: { messages?: ServerMessage[] };
+          try {
+            data = (await res.json()) as { messages?: ServerMessage[] };
+          } catch {
+            if (stopped) return;
+            continue;
+          }
+          if (stopped) return;
+          for (const msg of data.messages || []) {
+            handleServerPayload(JSON.stringify(msg));
+          }
+        }
+      };
+      void pollLoop();
+      return transport;
+    };
+
+    return new Promise((resolve, reject) => {
+      if (transportRef.current && transportRef.current.readyState === WebSocket.OPEN) {
+        resolve(transportRef.current);
+        return;
+      }
+
+      if (transportRef.current) {
+        transportRef.current.close();
+        transportRef.current = null;
+      }
+
+      let ws: WebSocket | null = null;
+      let wsTransport: OnlineTransport | null = null;
       let settled = false;
+      let abandoned = false;
+      let fallbackStarted = false;
+
+      const startFallback = () => {
+        if (fallbackStarted) return;
+        fallbackStarted = true;
+        abandoned = true;
+        window.clearTimeout(fallbackTimer);
+        try {
+          ws?.close();
+        } catch {
+          // ignore
+        }
+        connectHttp()
+          .then((transport) => {
+            if (settled) return;
+            settled = true;
+            transportRef.current = transport;
+            resolve(transport);
+          })
+          .catch((err) => {
+            if (settled) return;
+            settled = true;
+            reject(
+              err instanceof Error ? err : new Error('Could not connect to the multiplayer server.')
+            );
+          });
+      };
+
+      const fallbackTimer = window.setTimeout(() => {
+        if (!settled && !fallbackStarted) startFallback();
+      }, 2000);
+
+      try {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+      } catch {
+        startFallback();
+        return;
+      }
 
       ws.onopen = () => {
-        settled = true;
-        resolve(ws);
-      };
-
-      ws.onerror = () => {
-        if (!settled) {
-          settled = true;
-          reject(new Error('Could not connect to the multiplayer server.'));
-        }
-      };
-
-      ws.onmessage = (event) => {
-        let msg: ServerMessage;
-        try {
-          msg = JSON.parse(event.data as string) as ServerMessage;
-        } catch {
-          return;
-        }
-
-        if (msg.type === 'ERROR') {
-          setErrorMessage(msg.message);
-          return;
-        }
-
-        if (msg.type === 'ROOM_JOINED') {
-          setErrorMessage(null);
-          setMode('online');
-          setRoom(msg.room);
-          setYourPlayerId(msg.yourPlayerId);
-          setYourSeatIndex(msg.yourSeatIndex);
-          // Sync room code to URL without reloading
-          const url = new URL(window.location.href);
-          url.searchParams.set('room', msg.code);
-          window.history.replaceState({}, '', url.toString());
-
-          if (msg.state) {
-            setGameState(msg.state);
-            setScreen('GAME');
-          } else {
-            setGameState(null);
-            setScreen('WAITING_ROOM');
+        if (abandoned) {
+          try {
+            ws?.close();
+          } catch {
+            // ignore
           }
           return;
         }
+        window.clearTimeout(fallbackTimer);
+        settled = true;
+        wsTransport = {
+          kind: 'ws',
+          get readyState() {
+            return ws ? ws.readyState : WebSocket.CLOSED;
+          },
+          send(data: string) {
+            if (ws && ws.readyState === WebSocket.OPEN) ws.send(data);
+          },
+          close() {
+            try {
+              ws?.close();
+            } catch {
+              // ignore
+            }
+          },
+        };
+        transportRef.current = wsTransport;
+        resolve(wsTransport);
+      };
 
-        if (msg.type === 'ROOM_UPDATED') {
-          setRoom(msg.room);
-          setYourPlayerId(msg.yourPlayerId);
-          setYourSeatIndex(msg.yourSeatIndex);
-          return;
-        }
+      ws.onmessage = (event) => {
+        if (abandoned) return;
+        handleServerPayload(event.data as string);
+      };
 
-        if (msg.type === 'STATE_UPDATE') {
-          setGameState(msg.state);
-          setYourPlayerId(msg.yourPlayerId);
-          setScreen('GAME');
-          return;
-        }
-
-        if (msg.type === 'SAVE_SNAPSHOT') {
-          const meta = pendingSaveMetaRef.current || {
-            name: `Turn ${msg.state.turnNumber} · Newfoundland`,
-            downloadJson: false,
-          };
-          pendingSaveMetaRef.current = null;
-          persistSaveSnapshot(msg.state, meta.name, meta.downloadJson);
-          autoSaveGame(msg.state);
-          setSavedGames(loadSavedGames());
-        }
+      ws.onerror = () => {
+        if (!settled) startFallback();
       };
 
       ws.onclose = () => {
-        // Attempt silent reconnect if currently in an online room
-        if (activeRoomCodeRef.current) {
-          window.setTimeout(() => {
-            const code = activeRoomCodeRef.current;
-            if (!code) return;
-            connectSocket()
-              .then((sock) => {
-                const payload: ClientMessage = {
-                  type: 'JOIN_ROOM',
-                  code,
-                  playerName: getStoredPlayerName() || 'Settler',
-                  clientToken,
-                };
-                sock.send(JSON.stringify(payload));
-              })
-              .catch(() => {});
-          }, 1800);
+        if (abandoned) return;
+        window.clearTimeout(fallbackTimer);
+        if (!settled) {
+          startFallback();
+          return;
         }
+        if (wsTransport && transportRef.current === wsTransport) {
+          transportRef.current = null;
+        }
+        scheduleReconnect();
       };
     });
-  }, [clientToken, persistSaveSnapshot]);
+  }, [clientToken, handleServerPayload]);
 
   const sendSocketMessage = useCallback(
     async (msg: ClientMessage) => {
       try {
-        const ws = await connectSocket();
-        ws.send(JSON.stringify(msg));
+        const sock = await connectSocket();
+        sock.send(JSON.stringify(msg));
       } catch (err) {
         setErrorMessage(err instanceof Error ? err.message : 'Connection failed.');
       }
@@ -224,11 +432,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Periodic keep-alive ping when socket is open
+  // Periodic keep-alive ping when the WebSocket transport is open
   useEffect(() => {
     const interval = window.setInterval(() => {
-      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
-        wsRef.current.send(JSON.stringify({ type: 'PING' }));
+      if (
+        transportRef.current?.kind === 'ws' &&
+        transportRef.current.readyState === WebSocket.OPEN
+      ) {
+        transportRef.current.send(JSON.stringify({ type: 'PING' }));
       }
     }, 20000);
     return () => window.clearInterval(interval);
@@ -363,9 +574,13 @@ export default function App() {
 
   const handleLeave = () => {
     activeRoomCodeRef.current = null;
-    if (wsRef.current) {
-      wsRef.current.close();
-      wsRef.current = null;
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    if (transportRef.current) {
+      transportRef.current.close();
+      transportRef.current = null;
     }
     const url = new URL(window.location.href);
     url.searchParams.delete('room');
