@@ -136,9 +136,10 @@ test('ports grant real 3:1 generic and 2:1 resource trade rates', () => {
     want: 'brick',
     amount: 1,
   });
-  assert.equal(genericTrade.ok, true);
-  assert.equal(trader.resources.lumber, 0);
-  assert.equal(trader.resources.brick, 1);
+  assert.ok(genericTrade.ok);
+  const genericTrader = genericTrade.state.players[0];
+  assert.equal(genericTrader.resources.lumber, 0);
+  assert.equal(genericTrader.resources.brick, 1);
 
   const specificState = createInitialGameState(PLAYERS, 'stock');
   specificState.phase = 'PLAYING';
@@ -161,9 +162,10 @@ test('ports grant real 3:1 generic and 2:1 resource trade rates', () => {
     want: 'wool',
     amount: 1,
   });
-  assert.equal(specificTrade.ok, true);
-  assert.equal(specificTrader.resources.lumber, 0);
-  assert.equal(specificTrader.resources.wool, 1);
+  assert.ok(specificTrade.ok);
+  const specificTraderAfter = specificTrade.state.players[0];
+  assert.equal(specificTraderAfter.resources.lumber, 0);
+  assert.equal(specificTraderAfter.resources.wool, 1);
 });
 
 test('the robber cannot move onto water', () => {
@@ -179,8 +181,9 @@ test('the robber cannot move onto water', () => {
   assert.equal(water.hasRobber, false);
 
   const landMove = applyGameAction(state, 'p1', { type: 'MOVE_ROBBER', hexId: land.id });
-  assert.equal(landMove.ok, true);
-  assert.equal(land.hasRobber, true);
+  assert.ok(landMove.ok);
+  const movedLand = landMove.state.hexes.find((hex) => hex.id === land.id)!;
+  assert.equal(movedLand.hasRobber, true);
 });
 
 test('board renders water styling and all nine coastal ports', () => {
