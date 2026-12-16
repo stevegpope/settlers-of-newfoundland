@@ -550,7 +550,18 @@ export function applyGameAction(
         return { ok: false, error: 'You can only build during your main turn phase.' };
       }
       if (!canPlaceSettlement(state, playerId, action.vertexId, isSetup)) {
-        return { ok: false, error: 'Invalid settlement location or insufficient resources.' };
+        const targetVertex = state.vertices[action.vertexId];
+        const adjacentToBuilding =
+          targetVertex?.building === null &&
+          targetVertex.adjacentVertexIds.some(
+            (adjId) => state.vertices[adjId]?.building !== null
+          );
+        return {
+          ok: false,
+          error: adjacentToBuilding
+            ? 'A settlement cannot be placed adjacent to an existing settlement or city.'
+            : 'Invalid settlement location or insufficient resources.',
+        };
       }
 
       const vertex = state.vertices[action.vertexId];
