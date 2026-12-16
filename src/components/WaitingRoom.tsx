@@ -65,7 +65,8 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
     }
   };
 
-  const canStart = isHost && room.players.length >= 2;
+  const openSeats = Math.max(0, room.maxPlayers - room.players.length);
+  const canStart = isHost;
 
   return (
     <div className="min-h-screen bg-[#0B1E30] flex flex-col">
@@ -298,7 +299,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
               {Array.from({ length: Math.max(0, room.maxPlayers - room.players.length) }).map(
                 (_, i) => (
                   <div key={`empty_${i}`} className="px-4 py-3.5 text-sm text-[#7A8694]">
-                    Waiting for another player to join...
+                    Open seat — will be filled by an AI player on start
                   </div>
                 )
               )}
@@ -309,17 +310,16 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
           <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <p className="text-xs text-[#5E6C7A]">
               {isHost
-                ? canStart
-                  ? 'Everyone ready? Start whenever you are set.'
-                  : 'Share the room code or wait for a second player to join.'
+                ? openSeats > 0
+                  ? `Start anytime — ${openSeats} empty ${openSeats === 1 ? 'seat' : 'seats'} will be filled by AI players.`
+                  : 'Everyone ready? Start whenever you are set.'
                 : 'Waiting for the host to start the game.'}
             </p>
             {isHost && (
               <button
                 type="button"
-                disabled={!canStart}
                 onClick={onStartGame}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#17334D] text-white text-sm font-semibold hover:bg-[#1F4466] disabled:opacity-45 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#17334D] text-white text-sm font-semibold hover:bg-[#1F4466] transition-colors whitespace-nowrap shrink-0"
               >
                 <Play className="w-4 h-4" />
                 {room.resumedFromSaveName ? 'Resume Match' : 'Start Game'}
