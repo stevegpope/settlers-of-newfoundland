@@ -19,8 +19,8 @@ export interface NewfoundlandHexDef {
  * - South Coast & Burin Peninsula: (-2,1), (-1,1), (-1,2), (0,1)
  * - Isthmus & Avalon Peninsula (SE): (1,1), (2,1), (1,2)
  *
- * Terrain counts match official Catan:
- * 4 Forest, 4 Pasture, 4 Fields, 3 Hills, 3 Mountains, 1 Desert.
+ * Terrain counts match official Catan with the desert replaced by open water:
+ * 4 Forest, 4 Pasture, 4 Fields, 3 Hills, 3 Mountains, 1 Water.
  * Number tokens match official Catan (2..12 excluding 7), with 6 & 8 never adjacent.
  */
 export const NEWFOUNDLAND_STOCK_HEXES: NewfoundlandHexDef[] = [
@@ -31,7 +31,7 @@ export const NEWFOUNDLAND_STOCK_HEXES: NewfoundlandHexDef[] = [
   { q: 1, r: -1, regionName: 'Twillingate', terrain: 'fields', numberToken: 8 },
   { q: -3, r: 0, regionName: 'Port au Port', terrain: 'fields', numberToken: 3 },
   { q: -2, r: 0, regionName: 'Corner Brook', terrain: 'forest', numberToken: 5 },
-  { q: -1, r: 0, regionName: 'Gaff Topsails', terrain: 'desert', numberToken: null },
+  { q: -1, r: 0, regionName: 'Topsails Basin', terrain: 'water', numberToken: null },
   { q: 0, r: 0, regionName: 'Grand Falls', terrain: 'forest', numberToken: 10 },
   { q: 1, r: 0, regionName: 'Gander', terrain: 'pasture', numberToken: 4 },
   { q: 2, r: 0, regionName: 'Bonavista', terrain: 'hills', numberToken: 11 },
@@ -85,7 +85,8 @@ function buildShuffledDefs(): NewfoundlandHexDef[] {
     let tokenIdx = 0;
     const candidate = NEWFOUNDLAND_STOCK_HEXES.map((base, idx) => {
       const terrain = terrains[idx];
-      const numberToken = terrain === 'desert' ? null : tokens[tokenIdx++];
+      const numberToken =
+        terrain === 'water' || terrain === 'desert' ? null : tokens[tokenIdx++];
       return {
         ...base,
         terrain,
@@ -156,7 +157,8 @@ export function generateNewfoundlandBoard(variant: 'stock' | 'shuffled'): Genera
       regionName: def.regionName,
       terrain: def.terrain,
       numberToken: def.numberToken,
-      hasRobber: def.terrain === 'desert',
+      // The non-producing water tile starts clear; the first 7 or Knight moves the Robber to land.
+      hasRobber: false,
     };
   });
 
@@ -243,15 +245,6 @@ export function generateNewfoundlandBoard(variant: 'stock' | 'shuffled'): Genera
   // Walk perimeter sequentially starting from a deterministic edge so harbors stay well separated
   const harbors: Harbor[] = [];
   const usedVertices = new Set<string>();
-  const step = Math.floor(sortedCoastal.length / HARBOR_TYPES.length);
-
-  let harborIdx = 0;
-  for (let offset = 0; offset < sortedCoastal.length && harborIdx < HARBOR_TYPES.length; offset++) {
-    const candidateIdx = (offset * step + 2) % sortedCoastal.length;
-    // Actually iterate cleanly with spacing check
-    void candidateIdx;
-  }
-
   // Pick 9 well-spaced coastal edges without sharing any vertex
   const chosenEdges: Edge[] = [];
   const idealStride = sortedCoastal.length / HARBOR_TYPES.length;

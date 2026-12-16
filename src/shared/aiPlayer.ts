@@ -347,7 +347,7 @@ function chooseRobberHex(state: GameState, playerId: string): string | null {
   let bestId: string | null = null;
   let bestScore = -Infinity;
   for (const hex of state.hexes) {
-    if (hex.hasRobber) continue;
+    if (hex.hasRobber || hex.terrain === 'water' || hex.terrain === 'desert') continue;
     const pips = hexPips(hex);
     let score = pips * 0.25;
     for (const vertex of Object.values(state.vertices)) {

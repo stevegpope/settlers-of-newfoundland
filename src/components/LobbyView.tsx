@@ -51,7 +51,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'online' | 'local' | 'saves'>('online');
   const [joinCode, setJoinCode] = useState('');
-  const [mapVariant, setMapVariant] = useState<'stock' | 'shuffled'>('stock');
+  const [mapVariant, setMapVariant] = useState<'stock' | 'shuffled'>('shuffled');
   const [maxPlayers, setMaxPlayers] = useState<number>(2);
   const [isOpenRoom, setIsOpenRoom] = useState<boolean>(true);
   const [openRooms, setOpenRooms] = useState<RoomSummary[]>([]);
@@ -65,7 +65,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     '',
     '',
   ]);
-  const [localMapVariant, setLocalMapVariant] = useState<'stock' | 'shuffled'>('stock');
+  const [localMapVariant, setLocalMapVariant] = useState<'stock' | 'shuffled'>('shuffled');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -223,12 +223,12 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
             {/* Subtle Newfoundland Map Preview Silhouette */}
             <div className="rounded-2xl border border-white/10 bg-[#0F273E] p-5 mt-4">
               <div className="text-xs font-semibold text-[#E8D4AC] mb-2">
-                Stock Newfoundland Layout
+                Randomized Newfoundland Island
               </div>
               <p className="text-xs text-[#B6C6D5] leading-relaxed">
-                Great Northern Peninsula pastures · Gros Morne ore · Corner Brook &amp; Grand Falls
-                timber · Bonavista &amp; Burgeo brick · Twillingate &amp; Burin grain · Gaff
-                Topsails desert barrens · 9 coastal harbors.
+                Every game reshuffles the standard Catan tile mix and number tokens, keeping 6s and
+                8s apart. The former desert is now open water, ringed by 9 coastal ports offering
+                3:1 generic and 2:1 resource trades.
               </p>
             </div>
           </div>
@@ -440,7 +440,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                             <div className="text-xs text-[#5E6C7A] mt-0.5">
                               {room.players[0]?.name || 'Host'} · {room.players.length}/
                               {room.maxPlayers} players ·{' '}
-                              {room.mapVariant === 'stock' ? 'Stock Map' : 'Shuffled'}
+                              {room.mapVariant === 'stock' ? 'Classic Map' : 'Randomized'}
                             </div>
                           </div>
                           <button

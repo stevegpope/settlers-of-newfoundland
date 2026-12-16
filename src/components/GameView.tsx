@@ -725,7 +725,7 @@ export const GameView: React.FC<GameViewProps> = ({
             </span>
             <span className="hidden sm:inline text-xs text-[#A8B8C8] font-mono-num whitespace-nowrap truncate">
               {mode === 'online' ? `Room ${roomCode}` : 'Pass & Play'} · Turn {state.turnNumber} ·{' '}
-              {state.mapVariant === 'stock' ? 'Stock Island' : 'Shuffled'}
+              {state.mapVariant === 'stock' ? 'Classic Island' : 'Randomized Island'}
             </span>
           </div>
 

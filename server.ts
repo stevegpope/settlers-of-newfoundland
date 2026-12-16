@@ -271,7 +271,7 @@ function handleMessage(client: ConnectedClient, raw: string): void {
       code,
       status: 'WAITING',
       isOpen: msg.isOpen ?? true,
-      mapVariant: msg.mapVariant || 'stock',
+      mapVariant: msg.mapVariant || 'shuffled',
       maxPlayers,
       players: [hostPlayer],
       state: null,

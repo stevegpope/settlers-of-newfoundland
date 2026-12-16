@@ -54,6 +54,12 @@ const TERRAIN_PALETTE: Record<
     stroke: '#3C4652',
     labelColor: '#F2F5F8',
   },
+  water: {
+    fill: '#3D7FA6',
+    shade: '#2D6688',
+    stroke: '#A9D5EA',
+    labelColor: '#EAF6FC',
+  },
   desert: {
     fill: '#D7C49E',
     shade: '#BFA97E',
@@ -148,6 +154,7 @@ const TerrainArtwork: React.FC<{ hex: HexTile }> = ({ hex }) => {
           <path d={`M${x + 15},${y - 20} L${x + 10},${y - 11} L${x + 15},${y - 13} L${x + 20},${y - 11} Z`} fill="#EEF3F7" />
         </g>
       );
+    case 'water':
     case 'desert':
       return (
         <g opacity="0.45" pointerEvents="none">
@@ -348,7 +355,11 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
         {/* 19 Newfoundland Terrain Hexes */}
         {state.hexes.map((hex) => {
           const pal = TERRAIN_PALETTE[hex.terrain];
-          const isRobberTarget = canMoveRobber && !hex.hasRobber;
+          const isRobberTarget =
+            canMoveRobber &&
+            !hex.hasRobber &&
+            hex.terrain !== 'water' &&
+            hex.terrain !== 'desert';
           const isHotNumber = hex.numberToken === 6 || hex.numberToken === 8;
           const pips = hex.numberToken ? getPips(hex.numberToken) : 0;
 

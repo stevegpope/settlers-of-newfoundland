@@ -1,6 +1,6 @@
 export type ResourceType = 'lumber' | 'brick' | 'wool' | 'grain' | 'ore';
 
-export type TerrainType = 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains' | 'desert';
+export type TerrainType = 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains' | 'water' | 'desert';
 
 export type DevCardType =
   | 'knight'

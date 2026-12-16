@@ -20,6 +20,7 @@ export const TERRAIN_TO_RESOURCE: Record<TerrainType, ResourceType | null> = {
   pasture: 'wool',
   fields: 'grain',
   mountains: 'ore',
+  water: null,
   desert: null,
 };
 
@@ -136,7 +137,7 @@ function buildSnakeSetupOrder(playerCount: number): number[] {
 
 export function createInitialGameState(
   playersInput: Array<{ id: string; name: string; color: PlayerColor }>,
-  mapVariant: 'stock' | 'shuffled' = 'stock'
+  mapVariant: 'stock' | 'shuffled' = 'shuffled'
 ): GameState {
   const board = generateNewfoundlandBoard(mapVariant);
   const setupOrder = buildSnakeSetupOrder(playersInput.length);
@@ -812,6 +813,9 @@ export function applyGameAction(
       }
       if (targetHex.hasRobber) {
         return { ok: false, error: 'You must move the Robber to a different hex.' };
+      }
+      if (targetHex.terrain === 'water' || targetHex.terrain === 'desert') {
+        return { ok: false, error: 'The Robber can only block a land hex.' };
       }
 
       for (const h of state.hexes) {
