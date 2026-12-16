@@ -735,30 +735,49 @@ export function applyGameAction(
       const payouts: string[] = [];
       for (const res of RESOURCE_TYPES) {
         const playerDemands = demandByResource[res];
-        const recipients = Object.entries(playerDemands);
-        if (recipients.length === 0) continue;
-        const totalNeeded = recipients.reduce((acc, [, amt]) => acc + amt, 0);
+        if (Object.keys(playerDemands).length === 0) continue;
 
-        if (state.bank[res] >= totalNeeded) {
-          for (const [pid, amt] of recipients) {
-            const p = state.players.find((pl) => pl.id === pid);
-            if (p) {
-              p.resources[res] += amt;
-              state.bank[res] -= amt;
-              payouts.push(`${p.name} +${amt} ${RESOURCE_LABELS[res]}`);
-            }
+        // Pay every settlement/city on the producing tiles, not just the first
+        // claimant. When the bank cannot cover the full demand, hand out one
+        // card per claimant at a time (in turn order) until the bank runs dry
+        // so multiple settlements on the same tile are all paid as far as the
+        // bank allows instead of nobody being paid.
+        const remaining: Record<string, number> = { ...playerDemands };
+        const claimantIds = state.players
+          .map((pl) => pl.id)
+          .filter((pid) => (remaining[pid] ?? 0) > 0);
+        const given: Record<string, number> = {};
+
+        let distributedAny = true;
+        while (distributedAny && state.bank[res] > 0) {
+          distributedAny = false;
+          for (const pid of claimantIds) {
+            if ((remaining[pid] ?? 0) <= 0) continue;
+            if (state.bank[res] <= 0) break;
+            remaining[pid] -= 1;
+            given[pid] = (given[pid] ?? 0) + 1;
+            state.bank[res] -= 1;
+            distributedAny = true;
           }
-        } else if (recipients.length === 1 && state.bank[res] > 0) {
-          const [pid] = recipients[0];
+        }
+
+        for (const pid of claimantIds) {
           const p = state.players.find((pl) => pl.id === pid);
-          const give = state.bank[res];
-          if (p) {
-            p.resources[res] += give;
-            state.bank[res] = 0;
-            payouts.push(`${p.name} +${give} ${RESOURCE_LABELS[res]}`);
+          if (!p) continue;
+          const amount = given[pid] ?? 0;
+          if (amount > 0) {
+            p.resources[res] += amount;
+            payouts.push(`${p.name} +${amount} ${RESOURCE_LABELS[res]}`);
           }
-        } else {
-          addLog(state, `Bank out of ${RESOURCE_LABELS[res]} — none distributed this roll.`);
+        }
+
+        const unpaid = claimantIds.filter((pid) => (remaining[pid] ?? 0) > 0);
+        if (unpaid.length > 0) {
+          const names = unpaid
+            .map((pid) => state.players.find((pl) => pl.id === pid)?.name)
+            .filter((name): name is string => Boolean(name))
+            .join(', ');
+          addLog(state, `Bank short on ${RESOURCE_LABELS[res]} — ${names} did not receive full production.`);
         }
       }
 
