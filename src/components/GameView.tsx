@@ -1,12 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Backpack,
   BookOpen,
   Check,
   Coins,
   Dices,
   Download,
+  Hammer,
   LogOut,
+  Menu as MenuIcon,
   Save,
+  ScrollText,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -135,6 +140,9 @@ export const GameView: React.FC<GameViewProps> = ({
 
   const [discardSelection, setDiscardSelection] = useState<ResourceHand>(emptyHand());
   const [showAllLogs, setShowAllLogs] = useState(false);
+  const [mobileSheet, setMobileSheet] = useState<
+    null | 'players' | 'hand' | 'build' | 'log' | 'menu'
+  >(null);
 
   // Pass-and-play privacy curtain tracking
   const activePlayer = state.players[state.currentPlayerIndex];
@@ -512,8 +520,19 @@ export const GameView: React.FC<GameViewProps> = ({
     ? state.players.find((p) => p.id === state.winnerId) || null
     : null;
 
+  const mobileSheetTitle =
+    mobileSheet === 'players'
+      ? 'Players'
+      : mobileSheet === 'hand'
+        ? 'Your Hand'
+        : mobileSheet === 'build'
+          ? 'Build'
+          : mobileSheet === 'log'
+            ? 'Table Log'
+            : 'Game Menu';
+
   return (
-    <div className="min-h-screen bg-[#0B1E30] text-[#1A242F] flex flex-col">
+    <div className="h-dvh lg:h-auto lg:min-h-screen bg-[#0B1E30] text-[#1A242F] flex flex-col overflow-hidden lg:overflow-visible">
       {/* Top Bar */}
       <header className="w-full border-b border-white/10 bg-[#081726]/95 px-4 md:px-6 py-3 flex items-center justify-between gap-4">
         <div className="flex items-center gap-4 min-w-0">
