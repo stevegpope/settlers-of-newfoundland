@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { NewfoundlandBoard } from '../src/components/NewfoundlandBoard.tsx';
 import { createInitialGameState } from '../src/shared/catanRules.ts';
 
-test('renders a built vertical setup road without an SVG filter on its line group', () => {
+test('renders a built vertical setup road with non-zero geometry and no SVG filter', () => {
   const state = createInitialGameState([
     { id: 'p1', name: 'Alice', color: 'crimson' },
     { id: 'p2', name: 'Bob', color: 'cobalt' },
@@ -31,16 +31,20 @@ test('renders a built vertical setup road without an SVG filter on its line grou
     })
   );
 
-  const roadLine = markup.match(
-    new RegExp(`<line x1="${verticalEdge.x1}" y1="${verticalEdge.y1}" x2="${verticalEdge.x2}" y2="${verticalEdge.y2}" stroke="#C83E37"`)
+  const roadRect = markup.match(
+    new RegExp(
+      `<rect[^>]*data-testid="built-road-${verticalEdge.id}"[^>]*width="([^"]+)"[^>]*height="([^"]+)"`
+    )
   );
-  assert.ok(roadLine, 'expected the vertical road to be rendered in the player color');
+  assert.ok(roadRect, 'expected the vertical road to render as a measured rect');
+  assert.ok(Number(roadRect[1]) > 0 && Number(roadRect[2]) > 0, 'road geometry must be non-zero');
 
-  const roadGroupStart = markup.lastIndexOf('<g', roadLine.index);
+  const roadGroupStart = markup.lastIndexOf('<g', roadRect.index);
   const roadGroupTag = markup.slice(roadGroupStart, markup.indexOf('>', roadGroupStart) + 1);
   assert.doesNotMatch(
     roadGroupTag,
     /filter="url\(#softShadow\)"/,
-    'a zero-width vertical road group must not use an objectBoundingBox filter'
+    'a vertical road group must not use an objectBoundingBox filter'
   );
+  assert.match(markup, /fill="#C83E37"[^>]*data-testid="built-road-|data-testid="built-road-[^"]*"[^>]*fill="#C83E37"/);
 });

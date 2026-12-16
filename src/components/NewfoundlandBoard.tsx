@@ -461,38 +461,45 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
         {Object.values(state.edges).map((edge) => {
           if (!edge.roadPlayerId) return null;
           const color = playerColorMap.get(edge.roadPlayerId) || '#C83E37';
+          const dx = edge.x2 - edge.x1;
+          const dy = edge.y2 - edge.y1;
+          const length = Math.hypot(dx, dy);
+          const angle = (Math.atan2(dy, dx) * 180) / Math.PI;
+          const cx = (edge.x1 + edge.x2) / 2;
+          const cy = (edge.y1 + edge.y2) / 2;
           return (
-            // No SVG filter on this group: a vertical road has a zero-width
-            // bounding box, so an objectBoundingBox filter region collapses
-            // and the road disappears. Draw an explicit offset shadow instead.
+            // Use rounded rects instead of zero-width lines: a vertical line
+            // has a zero-area bounding box, which breaks both objectBoundingBox
+            // SVG filters and strict visibility checks.
             <g key={edge.id} pointerEvents="none">
-              <line
-                x1={edge.x1}
-                y1={edge.y1 + 1.5}
-                x2={edge.x2}
-                y2={edge.y2 + 1.5}
-                stroke="#040D16"
-                strokeOpacity="0.4"
-                strokeWidth="10.5"
-                strokeLinecap="round"
+              <rect
+                x={-length / 2}
+                y={-10.5 / 2}
+                width={length}
+                height={10.5}
+                rx={5.25}
+                transform={`translate(${cx}, ${cy + 1.5}) rotate(${angle})`}
+                fill="#040D16"
+                fillOpacity="0.4"
               />
-              <line
-                x1={edge.x1}
-                y1={edge.y1}
-                x2={edge.x2}
-                y2={edge.y2}
-                stroke="#182028"
-                strokeWidth="9.5"
-                strokeLinecap="round"
+              <rect
+                x={-length / 2}
+                y={-9.5 / 2}
+                width={length}
+                height={9.5}
+                rx={4.75}
+                transform={`translate(${cx}, ${cy}) rotate(${angle})`}
+                fill="#182028"
               />
-              <line
-                x1={edge.x1}
-                y1={edge.y1}
-                x2={edge.x2}
-                y2={edge.y2}
-                stroke={color}
-                strokeWidth="6.2"
-                strokeLinecap="round"
+              <rect
+                data-testid={`built-road-${edge.id}`}
+                x={-length / 2}
+                y={-6.2 / 2}
+                width={length}
+                height={6.2}
+                rx={3.1}
+                transform={`translate(${cx}, ${cy}) rotate(${angle})`}
+                fill={color}
               />
             </g>
           );
