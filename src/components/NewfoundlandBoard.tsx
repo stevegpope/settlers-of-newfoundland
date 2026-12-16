@@ -201,15 +201,22 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
     state.subPhase === 'ROAD_BUILDING' ||
     buildMode === 'road';
 
+  const isOriginalCatan = state.mapVariant === 'original';
+
   return (
     <div className="relative w-full h-full flex items-center justify-center overflow-hidden rounded-2xl bg-[#0D2338] border border-[#1E3A54] shadow-xl select-none">
       {/* Subtle Compass & Title Cartouche inside container */}
       <svg
-        viewBox="-385 -337 695 592"
+        viewBox={isOriginalCatan ? '-348 -292 696 584' : '-385 -337 695 592'}
         preserveAspectRatio="xMidYMid meet"
         className="w-full h-full max-h-none lg:max-h-[76vh] object-contain"
         role="img"
-        aria-label="Island of Newfoundland Settlers board"
+        data-map-variant={state.mapVariant}
+        aria-label={
+          isOriginalCatan
+            ? 'Original Catan map with Newfoundland background'
+            : 'Island of Newfoundland Settlers board'
+        }
       >
         <defs>
           <radialGradient id="oceanGlow" cx="50%" cy="48%" r="60%">
@@ -264,7 +271,39 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
           GULF OF ST. LAWRENCE
         </text>
 
-        {/* Coastal Shelf / Shoreline Halo under the 19 Newfoundland Hexes */}
+        {isOriginalCatan && (
+          <g data-testid="newfoundland-background-map" pointerEvents="none" aria-hidden="true">
+            {/* Stylized Newfoundland landmass kept purely as the chart backdrop behind the Catan island */}
+            <path
+              d="M -62 -274 L -44 -254 L -54 -234 L -32 -216 L -46 -194 L -32 -170 L -46 -148 L -24 -130 L 0 -116 L 26 -122 L 44 -102 L 66 -112 L 84 -88 L 110 -96 L 132 -72 L 158 -80 L 182 -56 L 206 -64 L 230 -42 L 256 -52 L 278 -32 L 260 -12 L 234 -4 L 246 14 L 278 24 L 302 18 L 286 38 L 258 48 L 230 58 L 204 74 L 176 80 L 156 96 L 182 108 L 208 102 L 234 110 L 260 108 L 286 124 L 308 144 L 322 168 L 308 188 L 324 206 L 304 226 L 280 228 L 256 218 L 236 202 L 216 184 L 198 170 L 180 156 L 160 150 L 142 158 L 128 174 L 110 188 L 92 180 L 76 172 L 60 188 L 54 212 L 44 234 L 30 254 L 16 276 L -4 284 L -22 266 L -14 244 L -28 224 L -42 204 L -32 184 L -44 164 L -66 152 L -88 162 L -108 146 L -126 154 L -144 142 L -162 152 L -184 140 L -206 148 L -228 134 L -250 142 L -270 130 L -290 140 L -308 158 L -294 136 L -306 118 L -292 100 L -304 80 L -286 62 L -296 42 L -278 28 L -260 34 L -244 16 L -224 6 L -206 -10 L -186 -26 L -164 -36 L -148 -56 L -126 -68 L -104 -84 L -84 -102 L -72 -126 L -82 -148 L -68 -168 L -80 -190 L -64 -210 L -74 -234 L -84 -250 L -68 -262 Z"
+              fill="#C9B58A"
+              fillOpacity="0.17"
+              stroke="#E2D3B0"
+              strokeOpacity="0.36"
+              strokeWidth="1.8"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M -205 -16 C -192 -28, -172 -30, -158 -18 C -170 -4, -188 -2, -204 -6 Z M -118 -16 C -108 -24, -95 -22, -86 -12 C -95 -2, -108 -2, -118 -10 Z M -228 66 C -218 56, -204 58, -196 70 C -204 82, -218 82, -228 76 Z"
+              fill="#6F9DBB"
+              fillOpacity="0.22"
+            />
+            <text
+              x="-168"
+              y="276"
+              textAnchor="middle"
+              fill="#E1D1AC"
+              fillOpacity="0.34"
+              fontSize="12"
+              letterSpacing="4"
+              fontFamily="Fraunces, serif"
+            >
+              NEWFOUNDLAND
+            </text>
+          </g>
+        )}
+
+        {/* Coastal Shelf / Shoreline Halo under the 19 Board Hexes */}
         <g pointerEvents="none">
           {state.hexes.map((hex) => (
             <polygon

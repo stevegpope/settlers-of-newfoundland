@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Copy, Play } from 'lucide-react';
-import { PLAYER_COLOR_META } from '../shared/catanRules.ts';
-import type { PlayerColor, RoomSummary } from '../shared/types.ts';
+import { MAP_VARIANT_BUTTON_LABELS, MAP_VARIANT_LABELS, PLAYER_COLOR_META } from '../shared/catanRules.ts';
+import type { MapVariant, PlayerColor, RoomSummary } from '../shared/types.ts';
 
 interface WaitingRoomProps {
   room: RoomSummary;
@@ -11,7 +11,7 @@ interface WaitingRoomProps {
   onUpdateLobby: (patch: {
     name?: string;
     color?: PlayerColor;
-    mapVariant?: 'stock' | 'shuffled';
+    mapVariant?: MapVariant;
     maxPlayers?: number;
     isOpen?: boolean;
   }) => void;
@@ -101,7 +101,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
                 {room.resumedFromSaveName
                   ? `Resuming Saved Game · ${room.resumedFromSaveName}`
                   : `${room.isOpen ? 'Open Online Room' : 'Private Code Room'} · ${
-                      room.mapVariant === 'stock' ? 'Classic Newfoundland Map' : 'Randomized Map'
+                      MAP_VARIANT_LABELS[room.mapVariant]
                     }`}
               </div>
               <div className="flex items-baseline gap-3 mt-1">
@@ -153,33 +153,29 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
               </div>
 
               <div>
-                <span className="block text-xs font-semibold text-[#4E5C6A] mb-1.5">
-                  Island Layout
-                </span>
-                <div className="grid grid-cols-2 gap-1 bg-[#EDE6D6] p-1 rounded-lg">
+              <span className="block text-xs font-semibold text-[#4E5C6A] mb-1.5">
+                Map Layout
+              </span>
+              <div className="grid grid-cols-3 gap-1 bg-[#EDE6D6] p-1 rounded-lg">
+                {(['stock', 'shuffled', 'original'] as MapVariant[]).map((variant) => (
                   <button
+                    key={variant}
                     type="button"
-                    onClick={() => onUpdateLobby({ mapVariant: 'stock' })}
-                    className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                      room.mapVariant === 'stock'
+                    onClick={() => onUpdateLobby({ mapVariant: variant })}
+                    title={
+                      variant === 'original'
+                        ? 'Original 3-4-5-4-3 Catan island with Newfoundland as the background'
+                        : MAP_VARIANT_LABELS[variant]
+                    }
+                    className={`py-1.5 px-1 text-[11px] leading-tight font-semibold rounded-md transition-colors ${`
+                      room.mapVariant === variant
                         ? 'bg-white text-[#152432] shadow-xs'
-                        : 'text-[#556370]'
+                        : 'text-[#556370] hover:text-[#152432]'
                     }`}
                   >
-                    Stock
+                    {MAP_VARIANT_BUTTON_LABELS[variant]}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => onUpdateLobby({ mapVariant: 'shuffled' })}
-                    className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                      room.mapVariant === 'shuffled'
-                        ? 'bg-white text-[#152432] shadow-xs'
-                        : 'text-[#556370]'
-                    }`}
-                  >
-                    Shuffled
-                  </button>
-                </div>
+                ))}
               </div>
 
               <div>

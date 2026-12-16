@@ -8,15 +8,19 @@ import {
   Upload,
   Users,
 } from 'lucide-react';
-import { PLAYER_COLOR_META } from '../shared/catanRules.ts';
-import type { PlayerColor, RoomSummary, SavedGameRecord } from '../shared/types.ts';
+import {
+  MAP_VARIANT_BUTTON_LABELS,
+  MAP_VARIANT_LABELS,
+  PLAYER_COLOR_META,
+} from '../shared/catanRules.ts';
+import type { MapVariant, PlayerColor, RoomSummary, SavedGameRecord } from '../shared/types.ts';
 
 interface LobbyViewProps {
   playerName: string;
   onChangePlayerName: (name: string) => void;
   savedGames: SavedGameRecord[];
   onCreateOnlineRoom: (opts: {
-    mapVariant: 'stock' | 'shuffled';
+    mapVariant: MapVariant;
     maxPlayers: number;
     isOpen: boolean;
   }) => void;
@@ -27,7 +31,7 @@ interface LobbyViewProps {
   onImportSave: (jsonText: string) => void;
   onStartPassAndPlay: (opts: {
     players: Array<{ name: string; color: PlayerColor }>;
-    mapVariant: 'stock' | 'shuffled';
+    mapVariant: MapVariant;
   }) => void;
   onOpenRules: () => void;
   connectionError: string | null;
@@ -51,7 +55,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'online' | 'local' | 'saves'>('online');
   const [joinCode, setJoinCode] = useState('');
-  const [mapVariant, setMapVariant] = useState<'stock' | 'shuffled'>('shuffled');
+  const [mapVariant, setMapVariant] = useState<MapVariant>('shuffled');
   const [maxPlayers, setMaxPlayers] = useState<number>(2);
   const [isOpenRoom, setIsOpenRoom] = useState<boolean>(true);
   const [openRooms, setOpenRooms] = useState<RoomSummary[]>([]);
@@ -65,7 +69,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
     '',
     '',
   ]);
-  const [localMapVariant, setLocalMapVariant] = useState<'stock' | 'shuffled'>('shuffled');
+  const [localMapVariant, setLocalMapVariant] = useState<MapVariant>('shuffled');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -220,15 +224,21 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
               </button>
             </div>
 
-            {/* Subtle Newfoundland Map Preview Silhouette */}
-            <div className="rounded-2xl border border-white/10 bg-[#0F273E] p-5 mt-4">
+            {/* Map preview summary */}
+            <div className="rounded-2xl border border-white/10 bg-[#0F273E] p-5 mt-4" data-testid="map-preview-card">
               <div className="text-xs font-semibold text-[#E8D4AC] mb-2">
-                Randomized Newfoundland Island
+                {mapVariant === 'original'
+                  ? 'Original Catan Map'
+                  : mapVariant === 'stock'
+                    ? 'Classic Newfoundland Island'
+                    : 'Randomized Newfoundland Island'}
               </div>
               <p className="text-xs text-[#B6C6D5] leading-relaxed">
-                Every game reshuffles the standard Catan tile mix and number tokens, keeping 6s and
-                8s apart. The former desert is now open water, ringed by 9 coastal ports offering
-                3:1 generic and 2:1 resource trades.
+                {mapVariant === 'original'
+                  ? 'The classic 3-4-5-4-3 Catan island with its standard terrain layout, framed over a Newfoundland map background. Water replaces the desert, with 9 coastal ports.'
+                  : mapVariant === 'stock'
+                    ? 'The original Newfoundland-shaped island with fixed terrain and number positions, open water where the desert used to be, and 9 coastal ports for 3:1 and 2:1 trades.'
+                    : 'Every game reshuffles the standard Catan tile mix and number tokens, keeping 6s and 8s apart. The former desert is now open water, ringed by 9 coastal ports offering 3:1 generic and 2:1 resource trades.'}
               </p>
             </div>
           </div>
@@ -303,34 +313,30 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     </div>
 
                     <div>
-                      <span className="block text-xs font-medium text-[#566370] mb-1">
-                        Newfoundland Map
+                      <span className="block text-xs font-semibold text-[#4E5C6A] mb-1.5">
+                        Map Layout
                       </span>
-                      <div className="grid grid-cols-2 gap-1 bg-[#EDE6D6] p-1 rounded-lg">
-                        <button
-                          type="button"
-                          onClick={() => setMapVariant('stock')}
-                          className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                            mapVariant === 'stock'
-                              ? 'bg-white text-[#152432] shadow-xs'
-                              : 'text-[#556370] hover:text-[#152432]'
-                          }`}
-                        >
-                          Stock
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setMapVariant('shuffled')}
-                          className={`py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                            mapVariant === 'shuffled'
-                              ? 'bg-white text-[#152432] shadow-xs'
-                              : 'text-[#556370] hover:text-[#152432]'
-                          }`}
-                        >
-                          Shuffled
-                        </button>
+                      <div className="grid grid-cols-3 gap-1 bg-[#EDE6D6] p-1 rounded-lg">
+                        {(['stock', 'shuffled', 'original'] as MapVariant[]).map((variant) => (
+                          <button
+                            key={variant}
+                            type="button"
+                            onClick={() => setMapVariant(variant)}
+                            title={
+                              variant === 'original'
+                                ? 'Original 3-4-5-4-3 Catan island with Newfoundland as the background'
+                                : MAP_VARIANT_LABELS[variant]
+                            }
+                            className={`py-1.5 px-1 text-[11px] leading-tight font-semibold rounded-md transition-colors ${`
+                              mapVariant === variant
+                                ? 'bg-white text-[#152432] shadow-xs'
+                                : 'text-[#556370] hover:text-[#152432]'
+                            }`}
+                          >
+                            {MAP_VARIANT_BUTTON_LABELS[variant]}
+                          </button>
+                        ))}
                       </div>
-                    </div>
 
                     <div>
                       <span className="block text-xs font-medium text-[#566370] mb-1">
@@ -440,7 +446,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                             <div className="text-xs text-[#5E6C7A] mt-0.5">
                               {room.players[0]?.name || 'Host'} · {room.players.length}/
                               {room.maxPlayers} players ·{' '}
-                              {room.mapVariant === 'stock' ? 'Classic Map' : 'Randomized'}
+                              {MAP_VARIANT_LABELS[room.mapVariant]}
                             </div>
                           </div>
                           <button
@@ -495,33 +501,29 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
 
                   <div>
                     <span className="block text-xs font-semibold text-[#4E5C6A] mb-1.5">
-                      Newfoundland Map
+                      Map Layout
                     </span>
-                    <div className="grid grid-cols-2 gap-1 bg-[#EDE6D6] p-1 rounded-lg">
-                      <button
-                        type="button"
-                        onClick={() => setLocalMapVariant('stock')}
-                        className={`py-2 text-xs font-semibold rounded-md transition-colors ${
-                          localMapVariant === 'stock'
-                            ? 'bg-white text-[#152432] shadow-xs'
-                            : 'text-[#556370] hover:text-[#152432]'
-                        }`}
-                      >
-                        Classic Layout
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setLocalMapVariant('shuffled')}
-                        className={`py-2 text-xs font-semibold rounded-md transition-colors ${
-                          localMapVariant === 'shuffled'
-                            ? 'bg-white text-[#152432] shadow-xs'
-                            : 'text-[#556370] hover:text-[#152432]'
-                        }`}
-                      >
-                        Shuffled
-                      </button>
+                    <div className="grid grid-cols-3 gap-1 bg-[#EDE6D6] p-1 rounded-lg">
+                      {(['stock', 'shuffled', 'original'] as MapVariant[]).map((variant) => (
+                        <button
+                          key={variant}
+                          type="button"
+                          onClick={() => setLocalMapVariant(variant)}
+                          title={
+                            variant === 'original'
+                              ? 'Original 3-4-5-4-3 Catan island with Newfoundland as the background'
+                              : MAP_VARIANT_LABELS[variant]
+                          }
+                          className={`py-1.5 px-1 text-[11px] leading-tight font-semibold rounded-md transition-colors ${`
+                            localMapVariant === variant
+                              ? 'bg-white text-[#152432] shadow-xs'
+                              : 'text-[#556370] hover:text-[#152432]'
+                          }`}
+                        >
+                          {MAP_VARIANT_BUTTON_LABELS[variant]}
+                        </button>
+                      ))}
                     </div>
-                  </div>
                 </div>
 
                 <div className="space-y-2.5">

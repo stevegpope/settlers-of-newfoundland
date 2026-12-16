@@ -32,6 +32,7 @@ import {
   getTotalVictoryPoints,
   hasResources,
   totalResources,
+  MAP_VARIANT_LABELS,
 } from '../shared/catanRules.ts';
 import { isAiPlayerId } from '../shared/aiPlayer.ts';
 import type {
@@ -725,7 +726,7 @@ export const GameView: React.FC<GameViewProps> = ({
             </span>
             <span className="hidden sm:inline text-xs text-[#A8B8C8] font-mono-num whitespace-nowrap truncate">
               {mode === 'online' ? `Room ${roomCode}` : 'Pass & Play'} · Turn {state.turnNumber} ·{' '}
-              {state.mapVariant === 'stock' ? 'Classic Island' : 'Randomized Island'}
+              {MAP_VARIANT_LABELS[state.mapVariant]}
             </span>
           </div>
 

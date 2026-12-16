@@ -1,4 +1,4 @@
-export type MapVariant = MapVariant | 'original';
+export type MapVariant = 'stock' | 'shuffled' | 'original';
 
 export type ResourceType = 'lumber' | 'brick' | 'wool' | 'grain' | 'ore';
 
