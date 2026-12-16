@@ -1,4 +1,4 @@
-import type { Edge, Harbor, HarborType, HexTile, TerrainType, Vertex } from './types.ts';
+import type { Edge, Harbor, HarborType, HexTile, MapVariant, TerrainType, Vertex } from './types.ts';
 
 export const HEX_SIZE = 54;
 const SQRT3 = Math.sqrt(3);
@@ -43,6 +43,33 @@ export const NEWFOUNDLAND_STOCK_HEXES: NewfoundlandHexDef[] = [
   { q: 2, r: 1, regionName: "St. John's", terrain: 'mountains', numberToken: 3 },
   { q: -1, r: 2, regionName: 'Burin', terrain: 'fields', numberToken: 2 },
   { q: 1, r: 2, regionName: 'Cape Race', terrain: 'pasture', numberToken: 10 },
+];
+
+/**
+ * The original Catan island: centered 3-4-5-4-3 rows (19 hexes) with the standard
+ * terrain mix and classic number distribution. The desert is represented by the
+ * single non-producing water tile so the Newfoundland backdrop stays visible.
+ */
+export const ORIGINAL_CATAN_HEXES: NewfoundlandHexDef[] = [
+  { q: 0, r: -2, regionName: 'North Woods', terrain: 'forest', numberToken: 10 },
+  { q: 1, r: -2, regionName: 'High Pasture', terrain: 'pasture', numberToken: 2 },
+  { q: 2, r: -2, regionName: 'Ore Peaks', terrain: 'mountains', numberToken: 9 },
+  { q: -1, r: -1, regionName: 'Golden Fields', terrain: 'fields', numberToken: 12 },
+  { q: 0, r: -1, regionName: 'Brick Hills', terrain: 'hills', numberToken: 6 },
+  { q: 1, r: -1, regionName: 'Green Pasture', terrain: 'pasture', numberToken: 4 },
+  { q: 2, r: -1, regionName: 'East Forest', terrain: 'forest', numberToken: 8 },
+  { q: -2, r: 0, regionName: 'West Forest', terrain: 'forest', numberToken: 11 },
+  { q: -1, r: 0, regionName: 'Grain Plain', terrain: 'fields', numberToken: 3 },
+  { q: 0, r: 0, regionName: 'Catan Sound', terrain: 'water', numberToken: null },
+  { q: 1, r: 0, regionName: 'Stone Ridge', terrain: 'mountains', numberToken: 5 },
+  { q: 2, r: 0, regionName: 'Sheep Downs', terrain: 'pasture', numberToken: 9 },
+  { q: -2, r: 1, regionName: 'Clay Valley', terrain: 'hills', numberToken: 8 },
+  { q: -1, r: 1, regionName: 'Lamb Meadow', terrain: 'pasture', numberToken: 10 },
+  { q: 0, r: 1, regionName: 'South Woods', terrain: 'forest', numberToken: 6 },
+  { q: 1, r: 1, regionName: 'Harvest Flat', terrain: 'fields', numberToken: 4 },
+  { q: -2, r: 2, regionName: 'Highland Ore', terrain: 'mountains', numberToken: 3 },
+  { q: -1, r: 2, regionName: 'Wheat Coast', terrain: 'fields', numberToken: 5 },
+  { q: 0, r: 2, regionName: 'Low Hills', terrain: 'hills', numberToken: 11 },
 ];
 
 const STANDARD_NUMBER_TOKENS = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
@@ -140,11 +167,13 @@ const HARBOR_TYPES: HarborType[] = [
   'ore',
 ];
 
-export function generateNewfoundlandBoard(variant: 'stock' | 'shuffled'): GeneratedBoard {
+export function generateNewfoundlandBoard(variant: MapVariant): GeneratedBoard {
   const defs =
     variant === 'stock'
       ? NEWFOUNDLAND_STOCK_HEXES.map((h) => ({ ...h }))
-      : buildShuffledDefs();
+      : variant === 'original'
+        ? ORIGINAL_CATAN_HEXES.map((h) => ({ ...h }))
+        : buildShuffledDefs();
 
   const hexes: HexTile[] = defs.map((def, idx) => {
     const { x, y } = axialToPixel(def.q, def.r);
@@ -157,7 +186,7 @@ export function generateNewfoundlandBoard(variant: 'stock' | 'shuffled'): Genera
       regionName: def.regionName,
       terrain: def.terrain,
       numberToken: def.numberToken,
-      // The non-producing water tile starts clear; the first 7 or Knight moves the Robber to land.
+      // The non-producing water tile starts clear; a 7 or Knight moves the Robber to land.
       hasRobber: false,
     };
   });
@@ -230,7 +259,7 @@ export function generateNewfoundlandBoard(variant: 'stock' | 'shuffled'): Genera
   // Place 9 harbors evenly around coastal perimeter edges (1 adjacent hex)
   const coastalEdges = Object.values(edges).filter((e) => e.adjacentHexIds.length === 1);
 
-  // Order coastal edges by angle around board centroid so spacing is balanced around Newfoundland
+  // Order coastal edges by angle around board centroid so spacing is balanced around the island
   const centroidX = hexes.reduce((sum, h) => sum + h.x, 0) / hexes.length;
   const centroidY = hexes.reduce((sum, h) => sum + h.y, 0) / hexes.length;
 
@@ -284,7 +313,7 @@ export function generateNewfoundlandBoard(variant: 'stock' | 'shuffled'): Genera
     }
   }
 
-  const harborTypes = variant === 'stock' ? HARBOR_TYPES : shuffleArray(HARBOR_TYPES);
+  const harborTypes = variant === 'shuffled' ? shuffleArray(HARBOR_TYPES) : HARBOR_TYPES;
 
   chosenEdges.forEach((edge, idx) => {
     const type = harborTypes[idx];

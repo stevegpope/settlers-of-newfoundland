@@ -1,3 +1,5 @@
+export type MapVariant = MapVariant | 'original';
+
 export type ResourceType = 'lumber' | 'brick' | 'wool' | 'grain' | 'ore';
 
 export type TerrainType = 'forest' | 'hills' | 'pasture' | 'fields' | 'mountains' | 'water' | 'desert';
@@ -115,7 +117,7 @@ export type TurnSubPhase =
 
 export interface GameState {
   id: string;
-  mapVariant: 'stock' | 'shuffled';
+  mapVariant: MapVariant;
   turnNumber: number;
   phase: GamePhase;
   subPhase: TurnSubPhase;
@@ -172,7 +174,7 @@ export interface RoomSummary {
   code: string;
   status: 'WAITING' | 'IN_GAME';
   isOpen: boolean;
-  mapVariant: 'stock' | 'shuffled';
+  mapVariant: MapVariant;
   maxPlayers: number;
   players: LobbyPlayer[];
   resumedFromSaveName: string | null;
@@ -203,7 +205,7 @@ export type ClientMessage =
       playerName: string;
       clientToken: string;
       isOpen?: boolean;
-      mapVariant: 'stock' | 'shuffled';
+      mapVariant: MapVariant;
       maxPlayers: number;
       savedState?: GameState;
       savedName?: string;
@@ -223,7 +225,7 @@ export type ClientMessage =
       type: 'UPDATE_LOBBY_PLAYER';
       name?: string;
       color?: PlayerColor;
-      mapVariant?: 'stock' | 'shuffled';
+      mapVariant?: MapVariant;
       maxPlayers?: number;
       isOpen?: boolean;
     }

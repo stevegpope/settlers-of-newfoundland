@@ -9,6 +9,7 @@ import type {
   ClientMessage,
   GameAction,
   GameState,
+  MapVariant,
   PlayerColor,
   RoomSummary,
   SavedGameRecord,
@@ -53,7 +54,7 @@ export default function App() {
   // Local Pass & Play replay config
   const [lastLocalConfig, setLastLocalConfig] = useState<{
     players: Array<{ name: string; color: PlayerColor }>;
-    mapVariant: 'stock' | 'shuffled';
+    mapVariant: MapVariant;
   } | null>(null);
 
   const transportRef = useRef<OnlineTransport | null>(null);
@@ -446,7 +447,7 @@ export default function App() {
   }, []);
 
   const handleCreateOnlineRoom = (opts: {
-    mapVariant: 'stock' | 'shuffled';
+    mapVariant: MapVariant;
     maxPlayers: number;
     isOpen: boolean;
   }) => {
@@ -496,7 +497,7 @@ export default function App() {
 
   const handleStartPassAndPlay = (opts: {
     players: Array<{ name: string; color: PlayerColor }>;
-    mapVariant: 'stock' | 'shuffled';
+    mapVariant: MapVariant;
   }) => {
     setErrorMessage(null);
     setLastLocalConfig(opts);

@@ -5,6 +5,7 @@ import type {
   GameState,
   HarborType,
   LogEntry,
+  MapVariant,
   PlayerColor,
   PlayerState,
   ResourceHand,
@@ -13,6 +14,18 @@ import type {
 } from './types.ts';
 
 export const RESOURCE_TYPES: ResourceType[] = ['lumber', 'brick', 'wool', 'grain', 'ore'];
+
+export const MAP_VARIANT_LABELS: Record<MapVariant, string> = {
+  stock: 'Classic Newfoundland',
+  shuffled: 'Shuffled Newfoundland',
+  original: 'Original Catan',
+};
+
+export const MAP_VARIANT_BUTTON_LABELS: Record<MapVariant, string> = {
+  stock: 'Classic',
+  shuffled: 'Shuffled',
+  original: 'Original Catan',
+};
 
 export const TERRAIN_TO_RESOURCE: Record<TerrainType, ResourceType | null> = {
   forest: 'lumber',
@@ -137,7 +150,7 @@ function buildSnakeSetupOrder(playerCount: number): number[] {
 
 export function createInitialGameState(
   playersInput: Array<{ id: string; name: string; color: PlayerColor }>,
-  mapVariant: 'stock' | 'shuffled' = 'shuffled'
+  mapVariant: MapVariant = 'shuffled'
 ): GameState {
   const board = generateNewfoundlandBoard(mapVariant);
   const setupOrder = buildSnakeSetupOrder(playersInput.length);

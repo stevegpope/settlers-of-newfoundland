@@ -11,6 +11,7 @@ import type {
   ClientMessage,
   GameState,
   LobbyPlayer,
+  MapVariant,
   PlayerColor,
   RoomSummary,
   ServerMessage,
@@ -51,7 +52,7 @@ interface Room {
   code: string;
   status: 'WAITING' | 'IN_GAME';
   isOpen: boolean;
-  mapVariant: 'stock' | 'shuffled';
+  mapVariant: MapVariant;
   maxPlayers: number;
   players: LobbyPlayer[];
   state: GameState | null;
