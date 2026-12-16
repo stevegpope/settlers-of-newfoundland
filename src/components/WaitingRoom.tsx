@@ -167,7 +167,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
                         ? 'Original 3-4-5-4-3 Catan island with Newfoundland as the background'
                         : MAP_VARIANT_LABELS[variant]
                     }
-                    className={`py-1.5 px-1 text-[11px] leading-tight font-semibold rounded-md transition-colors ${`
+                    className={`py-1.5 px-1 text-[11px] leading-tight font-semibold rounded-md transition-colors ${
                       room.mapVariant === variant
                         ? 'bg-white text-[#152432] shadow-xs'
                         : 'text-[#556370] hover:text-[#152432]'
@@ -176,6 +176,7 @@ export const WaitingRoom: React.FC<WaitingRoomProps> = ({
                     {MAP_VARIANT_BUTTON_LABELS[variant]}
                   </button>
                 ))}
+              </div>
               </div>
 
               <div>
