@@ -99,6 +99,6 @@ test('AI players can play a full game through every phase without stalling', () 
   assert.ok(seenPhases.has('SETUP/SETUP_ROAD'));
   assert.ok(seenPhases.has('PLAYING/ROLL_DICE'));
 
-  const winner = state.winnerPlayerId ? state.players.find((p) => p.id === state.winnerPlayerId) : null;
+  const winner = state.winnerId ? state.players.find((p) => p.id === state.winnerId) : null;
   assert.ok(winner && isAiPlayerId(winner.id), 'an AI player should win an all-AI game');
 });
