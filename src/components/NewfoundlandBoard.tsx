@@ -13,6 +13,8 @@ interface NewfoundlandBoardProps {
   validVertexIds: Set<string>;
   validEdgeIds: Set<string>;
   canMoveRobber: boolean;
+  selectedVertexId: string | null;
+  selectedEdgeId: string | null;
   onSelectVertex: (vertexId: string) => void;
   onSelectEdge: (edgeId: string) => void;
   onSelectHex: (hexId: string) => void;
@@ -169,6 +171,8 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
   validVertexIds,
   validEdgeIds,
   canMoveRobber,
+  selectedVertexId,
+  selectedEdgeId,
   onSelectVertex,
   onSelectEdge,
   onSelectHex,
@@ -484,6 +488,7 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
         {showEdgeTargets &&
           Object.values(state.edges).map((edge) => {
             if (!validEdgeIds.has(edge.id)) return null;
+            const isSelected = selectedEdgeId === edge.id;
             return (
               <g
                 key={`target_${edge.id}`}
@@ -499,16 +504,33 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
                   strokeWidth="20"
                   strokeLinecap="round"
                 />
+                {isSelected && (
+                  <line
+                    x1={edge.x1}
+                    y1={edge.y1}
+                    x2={edge.x2}
+                    y2={edge.y2}
+                    stroke="#FBBF24"
+                    strokeOpacity="0.32"
+                    strokeWidth="14"
+                    strokeLinecap="round"
+                    pointerEvents="none"
+                  />
+                )}
                 <line
                   x1={edge.x1}
                   y1={edge.y1}
                   x2={edge.x2}
                   y2={edge.y2}
-                  stroke="#FFF7D6"
-                  strokeWidth="6"
-                  strokeDasharray="5 4"
+                  stroke={isSelected ? '#FBBF24' : '#FFF7D6'}
+                  strokeWidth={isSelected ? 7.5 : 6}
+                  strokeDasharray={isSelected ? undefined : '5 4'}
                   strokeLinecap="round"
-                  className="opacity-85 group-hover:opacity-100 group-hover:stroke-[#FBBF24] transition-colors"
+                  className={
+                    isSelected
+                      ? 'opacity-100'
+                      : 'opacity-85 group-hover:opacity-100 group-hover:stroke-[#FBBF24] transition-colors'
+                  }
                 />
               </g>
             );
@@ -523,6 +545,7 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
             vertex.building.playerId === yourPlayerId &&
             vertex.building.type === 'settlement' &&
             validVertexIds.has(vertex.id);
+          const isChosenUpgrade = isOwnUpgradable && selectedVertexId === vertex.id;
 
           if (vertex.building.type === 'settlement') {
             return (
@@ -535,23 +558,35 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
                 className={isOwnUpgradable ? 'cursor-pointer' : 'pointer-events-none'}
                 filter="url(#softShadow)"
               >
-                {isOwnUpgradable && (
+                {isChosenUpgrade ? (
                   <circle
                     cx="0"
                     cy="0"
-                    r="16"
+                    r="18.5"
                     fill="#FBBF24"
-                    fillOpacity="0.28"
-                    stroke="#FDE68A"
-                    strokeWidth="2"
-                    className="animate-target-ring"
+                    fillOpacity="0.3"
+                    stroke="#FBBF24"
+                    strokeWidth="2.8"
                   />
+                ) : (
+                  isOwnUpgradable && (
+                    <circle
+                      cx="0"
+                      cy="0"
+                      r="16"
+                      fill="#FBBF24"
+                      fillOpacity="0.28"
+                      stroke="#FDE68A"
+                      strokeWidth="2"
+                      className="animate-target-ring"
+                    />
+                  )
                 )}
                 <path
                   d="M-8,7 L-8,-1 L0,-8.5 L8,-1 L8,7 Z"
                   fill={color}
                   stroke="#FFFDF8"
-                  strokeWidth="1.8"
+                  strokeWidth={isChosenUpgrade ? 2.6 : 1.8}
                   strokeLinejoin="round"
                 />
               </g>
@@ -584,6 +619,7 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
           buildMode !== 'city' &&
           Object.values(state.vertices).map((vertex) => {
             if (!validVertexIds.has(vertex.id)) return null;
+            const isSelected = selectedVertexId === vertex.id;
             return (
               <g
                 key={`vtarget_${vertex.id}`}
@@ -591,16 +627,33 @@ export const NewfoundlandBoard: React.FC<NewfoundlandBoardProps> = ({
                 onClick={() => onSelectVertex(vertex.id)}
                 className="cursor-pointer group"
               >
-                <circle cx="0" cy="0" r="16" fill="transparent" />
+                <circle cx="0" cy="0" r="18" fill="transparent" />
+                {isSelected && (
+                  <circle
+                    cx="0"
+                    cy="0"
+                    r="15"
+                    fill="none"
+                    stroke="#FBBF24"
+                    strokeWidth="1.6"
+                    strokeOpacity="0.9"
+                    strokeDasharray="3 2.5"
+                    pointerEvents="none"
+                  />
+                )}
                 <circle
                   cx="0"
                   cy="0"
-                  r="8.5"
-                  fill="#FFFBEB"
-                  fillOpacity="0.32"
-                  stroke="#FDE68A"
-                  strokeWidth="2.2"
-                  className="animate-target-ring group-hover:fill-[#FBBF24] group-hover:fill-opacity-60"
+                  r={isSelected ? 10 : 8.5}
+                  fill={isSelected ? '#FBBF24' : '#FFFBEB'}
+                  fillOpacity={isSelected ? 0.95 : 0.32}
+                  stroke={isSelected ? '#FFFDF8' : '#FDE68A'}
+                  strokeWidth={isSelected ? 3 : 2.2}
+                  className={
+                    isSelected
+                      ? 'animate-target-ring'
+                      : 'animate-target-ring group-hover:fill-[#FBBF24] group-hover:fill-opacity-60'
+                  }
                 />
               </g>
             );
