@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Backpack,
   BookOpen,
@@ -56,6 +56,113 @@ interface GameViewProps {
   onPlayAgainLocal?: () => void;
   errorMessage: string | null;
   onClearError: () => void;
+}
+
+interface PlayerGainSnapshot {
+  resources: ResourceHand;
+  hiddenCount: number | null;
+  devCardCount: number;
+  hiddenDevCardCount: number | null;
+}
+
+interface GainSnapshot {
+  gameId: string;
+  players: Record<string, PlayerGainSnapshot>;
+  longestRoadPlayerId: string | null;
+  largestArmyPlayerId: string | null;
+}
+
+interface GainCalloutItem {
+  playerId: string;
+  playerName: string;
+  colorHex: string;
+  resources: Partial<ResourceHand>;
+  hiddenCards: number;
+  devCards: number;
+  awards: string[];
+}
+
+function createGainSnapshot(state: GameState): GainSnapshot {
+  const players: Record<string, PlayerGainSnapshot> = {};
+  for (const p of state.players) {
+    players[p.id] = {
+      resources: { ...p.resources },
+      hiddenCount: typeof p.hiddenResourceCount === 'number' ? p.hiddenResourceCount : null,
+      devCardCount: p.devCards.length,
+      hiddenDevCardCount: typeof p.hiddenDevCardCount === 'number' ? p.hiddenDevCardCount : null,
+    };
+  }
+  return {
+    gameId: state.id,
+    players,
+    longestRoadPlayerId: state.longestRoadPlayerId,
+    largestArmyPlayerId: state.largestArmyPlayerId,
+  };
+}
+
+function diffGainCallouts(
+  state: GameState,
+  previous: GainSnapshot,
+  current: GainSnapshot
+): GainCalloutItem[] {
+  if (previous.gameId !== current.gameId) return [];
+  const items: GainCalloutItem[] = [];
+
+  for (const p of state.players) {
+    const before = previous.players[p.id];
+    const after = current.players[p.id];
+    if (!before || !after) continue;
+
+    const resources: Partial<ResourceHand> = {};
+    let hiddenCards = 0;
+
+    if (after.hiddenCount !== null) {
+      const delta = after.hiddenCount - (before.hiddenCount ?? 0);
+      if (delta > 0) hiddenCards = delta;
+    } else {
+      for (const resource of RESOURCE_TYPES) {
+        const delta = after.resources[resource] - before.resources[resource];
+        if (delta > 0) resources[resource] = delta;
+      }
+    }
+
+    let devCards = 0;
+    if (after.hiddenDevCardCount !== null) {
+      const delta = after.hiddenDevCardCount - (before.hiddenDevCardCount ?? 0);
+      if (delta > 0) devCards = delta;
+    } else {
+      const delta = after.devCardCount - before.devCardCount;
+      if (delta > 0) devCards = delta;
+    }
+
+    const awards: string[] = [];
+    if (
+      current.longestRoadPlayerId === p.id &&
+      previous.longestRoadPlayerId !== current.longestRoadPlayerId
+    ) {
+      awards.push('Longest Road');
+    }
+    if (
+      current.largestArmyPlayerId === p.id &&
+      previous.largestArmyPlayerId !== current.largestArmyPlayerId
+    ) {
+      awards.push('Largest Army');
+    }
+
+    if (Object.keys(resources).length > 0 || hiddenCards > 0 || devCards > 0 || awards.length > 0) {
+      items.push({
+        playerId: p.id,
+        playerName: p.name,
+        colorHex: PLAYER_COLOR_META[p.color].hex,
+        resources,
+        hiddenCards,
+        devCards,
+        awards,
+      });
+    }
+  }
+
+  return items;
 }
 
 const DiceFace: React.FC<{ value: number }> = ({ value }) => {
@@ -144,6 +251,36 @@ export const GameView: React.FC<GameViewProps> = ({
   const [mobileSheet, setMobileSheet] = useState<
     null | 'players' | 'hand' | 'build' | 'log' | 'menu'
   >(null);
+  const [gainCallout, setGainCallout] = useState<GainCalloutItem[] | null>(null);
+  const gainSnapshotRef = useRef<GainSnapshot | null>(null);
+  const gainCalloutTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const nextSnapshot = createGainSnapshot(state);
+    const previousSnapshot = gainSnapshotRef.current;
+    gainSnapshotRef.current = nextSnapshot;
+    if (!previousSnapshot || previousSnapshot.gameId !== nextSnapshot.gameId) return;
+
+    const gained = diffGainCallouts(state, previousSnapshot, nextSnapshot);
+    if (gained.length === 0) return;
+
+    setGainCallout(gained);
+    if (gainCalloutTimerRef.current !== null) {
+      window.clearTimeout(gainCalloutTimerRef.current);
+    }
+    gainCalloutTimerRef.current = window.setTimeout(() => {
+      setGainCallout(null);
+      gainCalloutTimerRef.current = null;
+    }, 3600);
+  }, [state]);
+
+  useEffect(() => {
+    return () => {
+      if (gainCalloutTimerRef.current !== null) {
+        window.clearTimeout(gainCalloutTimerRef.current);
+      }
+    };
+  }, []);
 
   // Pass-and-play privacy curtain tracking
   const activePlayer = state.players[state.currentPlayerIndex];
@@ -770,6 +907,93 @@ export const GameView: React.FC<GameViewProps> = ({
               onSelectEdge={handleSelectEdge}
               onSelectHex={handleSelectHex}
             />
+            {myPlayer && (
+              <div className="pointer-events-none absolute left-1/2 top-1.5 z-10 max-w-[calc(100%-0.75rem)] -translate-x-1/2 lg:top-3">
+                <div
+                  data-testid="map-resource-strip"
+                  role="group"
+                  aria-label={`${myPlayer.name} resources`}
+                  className="flex items-center gap-1 rounded-full border border-white/15 bg-[#07131E]/85 px-1.5 py-1 shadow-lg backdrop-blur-md"
+                >
+                  {RESOURCE_TYPES.map((res) => {
+                    const count = myPlayer.resources[res];
+                    const theme = RESOURCE_THEME[res];
+                    return (
+                      <div
+                        key={res}
+                        role="img"
+                        aria-label={`${theme.label}: ${count}`}
+                        title={`${theme.label}: ${count}`}
+                        className="flex h-6 min-w-[36px] items-center justify-center gap-0.5 rounded-full px-1"
+                        style={{ backgroundColor: theme.bg, border: `1px solid ${theme.border}` }}
+                      >
+                        <ResourceIcon resource={res} size={15} />
+                        <span
+                          className={`font-mono-num text-[11px] font-bold leading-none ${
+                            count === 0 ? 'text-[#5E6C7A]/55' : 'text-[#152432]'
+                          }`}
+                        >
+                          {count}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+            {gainCallout && (
+              <div className="pointer-events-none absolute inset-x-0 top-11 z-20 flex justify-center px-2 lg:top-14">
+                <div
+                  data-testid="gain-callout"
+                  role="status"
+                  aria-live="polite"
+                  className="gain-callout flex max-w-full flex-wrap items-center justify-center gap-x-2.5 gap-y-1.5 rounded-2xl border-2 border-[#C26D2D] bg-[#F6D992] px-3 py-1.5 text-[#152432] shadow-[0_10px_28px_rgba(0,0,0,0.45)] ring-1 ring-white/50"
+                >
+                  {gainCallout.map((item) => (
+                    <div key={item.playerId} className="flex items-center gap-1.5">
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: item.colorHex }}
+                      />
+                      <span className="whitespace-nowrap text-[11px] font-extrabold leading-none lg:text-xs">
+                        {item.playerName}
+                      </span>
+                      {RESOURCE_TYPES.filter((res) => (item.resources[res] || 0) > 0).map((res) => (
+                        <span
+                          key={res}
+                          aria-label={`+${item.resources[res]} ${RESOURCE_THEME[res].label}`}
+                          title={`+${item.resources[res]} ${RESOURCE_THEME[res].label}`}
+                          className="inline-flex items-center gap-0.5 rounded-full bg-white/70 px-1.5 py-0.5 leading-none"
+                        >
+                          <ResourceIcon resource={res} size={16} />
+                          <span className="font-mono-num text-[11px] font-extrabold leading-none">
+                            +{item.resources[res]}
+                          </span>
+                        </span>
+                      ))}
+                      {item.hiddenCards > 0 && (
+                        <span className="rounded-full bg-white/70 px-1.5 py-0.5 font-mono-num text-[11px] font-extrabold leading-none">
+                          +{item.hiddenCards} cards
+                        </span>
+                      )}
+                      {item.devCards > 0 && (
+                        <span className="rounded-full bg-white/70 px-1.5 py-0.5 text-[11px] font-bold leading-none">
+                          +{item.devCards} Dev Card
+                        </span>
+                      )}
+                      {item.awards.map((award) => (
+                        <span
+                          key={award}
+                          className="rounded-full bg-[#17334D] px-1.5 py-0.5 text-[10px] font-bold leading-none text-[#F7F3EA]"
+                        >
+                          {award}
+                        </span>
+                      ))}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {pendingSpot && (
               <div className="pointer-events-none absolute inset-x-0 bottom-2 lg:bottom-5 z-10 flex justify-center px-2 lg:px-3">
                 <div
