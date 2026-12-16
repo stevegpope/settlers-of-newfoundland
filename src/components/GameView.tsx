@@ -11,6 +11,7 @@ import {
   Menu as MenuIcon,
   Save,
   ScrollText,
+  Smartphone,
   Users,
   Volume2,
   VolumeX,
@@ -143,6 +144,7 @@ export const GameView: React.FC<GameViewProps> = ({
   const [mobileSheet, setMobileSheet] = useState<
     null | 'players' | 'hand' | 'build' | 'log' | 'menu'
   >(null);
+  const [showRotatePrompt, setShowRotatePrompt] = useState(true);
 
   // Pass-and-play privacy curtain tracking
   const activePlayer = state.players[state.currentPlayerIndex];
@@ -765,7 +767,13 @@ export const GameView: React.FC<GameViewProps> = ({
           )}
 
           {/* Newfoundland SVG Board */}
-          <div className="flex-1 min-h-0 relative rounded-2xl overflow-hidden">
+          <div
+            className="flex-1 min-h-0 relative rounded-2xl overflow-hidden"
+            style={{
+              background:
+                'radial-gradient(ellipse at center, #163957 0%, #0E273F 62%, #091A2B 100%)',
+            }}
+          >
             <NewfoundlandBoard
               state={state}
               yourPlayerId={myPlayer?.id || null}
@@ -816,8 +824,94 @@ export const GameView: React.FC<GameViewProps> = ({
           </div>
         </div>
 
+        {/* Mobile Icon Rail */}
+        <nav
+          aria-label="Game menus"
+          className="lg:hidden shrink-0 flex flex-col items-center justify-center gap-1.5 w-12"
+        >
+          <button
+            type="button"
+            data-testid="mobile-nav-players"
+            aria-label="Players"
+            onClick={() => setMobileSheet(mobileSheet === 'players' ? null : 'players')}
+            className={`relative flex h-12 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border transition-colors ${
+              mobileSheet === 'players'
+                ? 'bg-[#DFC89A] text-[#16222E] border-[#DFC89A]'
+                : 'bg-white/10 text-[#D5E0EA] border-white/10 hover:bg-white/15'
+            }`}
+          >
+            <Users className="h-[18px] w-[18px]" />
+            <span className="text-[9px] font-semibold leading-none">Players</span>
+          </button>
+          <button
+            type="button"
+            data-testid="mobile-nav-hand"
+            aria-label="Your hand"
+            onClick={() => setMobileSheet(mobileSheet === 'hand' ? null : 'hand')}
+            className={`relative flex h-12 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border transition-colors ${
+              mobileSheet === 'hand'
+                ? 'bg-[#DFC89A] text-[#16222E] border-[#DFC89A]'
+                : 'bg-white/10 text-[#D5E0EA] border-white/10 hover:bg-white/15'
+            }`}
+          >
+            <Backpack className="h-[18px] w-[18px]" />
+            <span className="text-[9px] font-semibold leading-none">Hand</span>
+            {myPlayer && totalResources(myPlayer.resources) > 0 && (
+              <span className="absolute -top-1 -right-1 flex h-[15px] min-w-[15px] items-center justify-center rounded-full bg-[#C26D2D] px-0.5 font-mono-num text-[9px] font-bold text-white">
+                {totalResources(myPlayer.resources)}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            data-testid="mobile-nav-build"
+            aria-label="Build"
+            onClick={() => setMobileSheet(mobileSheet === 'build' ? null : 'build')}
+            className={`relative flex h-12 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border transition-colors ${
+              mobileSheet === 'build'
+                ? 'bg-[#DFC89A] text-[#16222E] border-[#DFC89A]'
+                : buildMode !== 'none'
+                  ? 'bg-[#17334D] text-white border-[#DFC89A]/60'
+                  : 'bg-white/10 text-[#D5E0EA] border-white/10 hover:bg-white/15'
+            }`}
+          >
+            <Hammer className="h-[18px] w-[18px]" />
+            <span className="text-[9px] font-semibold leading-none">Build</span>
+          </button>
+          <button
+            type="button"
+            data-testid="mobile-nav-trade"
+            aria-label="Trade"
+            disabled={!isMyTurn || state.subPhase !== 'MAIN_ACTION'}
+            onClick={() => {
+              if (!isMyTurn || state.subPhase !== 'MAIN_ACTION') return;
+              setOfferGive(emptyHand());
+              setOfferWant(emptyHand());
+              setShowTradeModal(true);
+            }}
+            className="relative flex h-12 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border border-white/10 bg-white/10 text-[#D5E0EA] hover:bg-white/15 disabled:opacity-35 transition-colors"
+          >
+            <Coins className="h-[18px] w-[18px]" />
+            <span className="text-[9px] font-semibold leading-none">Trade</span>
+          </button>
+          <button
+            type="button"
+            data-testid="mobile-nav-log"
+            aria-label="Table log"
+            onClick={() => setMobileSheet(mobileSheet === 'log' ? null : 'log')}
+            className={`relative flex h-12 w-11 flex-col items-center justify-center gap-0.5 rounded-xl border transition-colors ${
+              mobileSheet === 'log'
+                ? 'bg-[#DFC89A] text-[#16222E] border-[#DFC89A]'
+                : 'bg-white/10 text-[#D5E0EA] border-white/10 hover:bg-white/15'
+            }`}
+          >
+            <ScrollText className="h-[18px] w-[18px]" />
+            <span className="text-[9px] font-semibold leading-none">Log</span>
+          </button>
+        </nav>
+
         {/* Right HUD Dock */}
-        <aside className="lg:col-span-4 flex flex-col gap-3 min-w-0">
+        <aside className="hidden lg:flex lg:col-span-4 flex-col gap-3 min-w-0">
           {/* Players Scoreboard */}
           <section className="rounded-xl bg-[#FAF6EE] border border-[#DED3BD] p-4 shadow-md space-y-2.5">
             <div className="flex items-center justify-between">
