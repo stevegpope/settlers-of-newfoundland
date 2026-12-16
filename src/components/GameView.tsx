@@ -34,6 +34,7 @@ import {
   hasResources,
   totalResources,
 } from '../shared/catanRules.ts';
+import { isAiPlayerId } from '../shared/aiPlayer.ts';
 import type {
   GameAction,
   GameState,
@@ -168,14 +169,18 @@ export const GameView: React.FC<GameViewProps> = ({
     }
   }, [mode, actingLocalPlayerId, revealedForPlayerId]);
 
+  const actingIsAi = isAiPlayerId(actingLocalPlayerId);
   const showPrivacyCurtain =
     mode === 'local' &&
     state.phase !== 'GAME_OVER' &&
     actingLocalPlayerId !== null &&
+    !actingIsAi &&
     actingLocalPlayerId !== revealedForPlayerId;
 
   const myPlayer = state.players.find((p) => p.id === actingLocalPlayerId) || null;
-  const isMyTurn = Boolean(myPlayer && activePlayer && myPlayer.id === activePlayer.id);
+  const isMyTurn = Boolean(
+    myPlayer && activePlayer && myPlayer.id === activePlayer.id && !isAiPlayerId(myPlayer.id)
+  );
 
   // Reset build mode and any unconfirmed spot when subphase or turn changes
   useEffect(() => {

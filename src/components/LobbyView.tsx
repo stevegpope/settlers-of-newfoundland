@@ -60,10 +60,10 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
   // Pass & Play state
   const [localCount, setLocalCount] = useState<number>(2);
   const [localNames, setLocalNames] = useState<string[]>([
-    playerName || 'Player 1',
-    'Player 2',
-    'Player 3',
-    'Player 4',
+    playerName || '',
+    '',
+    '',
+    '',
   ]);
   const [localMapVariant, setLocalMapVariant] = useState<'stock' | 'shuffled'>('stock');
 
@@ -544,7 +544,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                             next[idx] = e.target.value;
                             setLocalNames(next);
                           }}
-                          placeholder={`Player ${idx + 1}`}
+                          placeholder={`Player ${idx + 1} — leave blank for AI`}
                           className="flex-1 rounded-lg border border-[#D4C8B0] bg-white px-3.5 py-2 text-sm text-[#1A242F] focus:outline-none focus:ring-2 focus:ring-[#C26D2D]"
                         />
                         <span className="text-xs text-[#647280] w-28 text-right hidden sm:inline">
@@ -561,7 +561,7 @@ export const LobbyView: React.FC<LobbyViewProps> = ({
                     onStartPassAndPlay({
                       mapVariant: localMapVariant,
                       players: Array.from({ length: localCount }).map((_, idx) => ({
-                        name: localNames[idx].trim() || `Player ${idx + 1}`,
+                        name: localNames[idx].trim(),
                         color: DEFAULT_COLORS[idx],
                       })),
                     })

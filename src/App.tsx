@@ -4,6 +4,7 @@ import { LobbyView } from './components/LobbyView.tsx';
 import { RulesModal } from './components/RulesModal.tsx';
 import { WaitingRoom } from './components/WaitingRoom.tsx';
 import { applyGameAction, createInitialGameState } from './shared/catanRules.ts';
+import { chooseAiAction, fillEmptySeatsWithAi } from './shared/aiPlayer.ts';
 import type {
   ClientMessage,
   GameAction,
@@ -288,14 +289,16 @@ export default function App() {
   }) => {
     setErrorMessage(null);
     setLastLocalConfig(opts);
-    const initial = createInitialGameState(
-      opts.players.map((p, idx) => ({
-        id: `local_${idx}_${Date.now().toString(36)}`,
-        name: p.name,
+    const stamp = Date.now().toString(36);
+    const humanPlayers = opts.players
+      .map((p, idx) => ({
+        id: `local_${idx}_${stamp}`,
+        name: p.name.trim(),
         color: p.color,
-      })),
-      opts.mapVariant
-    );
+      }))
+      .filter((p) => p.name.length > 0);
+    const setupPlayers = fillEmptySeatsWithAi(humanPlayers, opts.players.length);
+    const initial = createInitialGameState(setupPlayers, opts.mapVariant);
     autoSaveGame(initial);
     setSavedGames(loadSavedGames());
     setMode('local');
@@ -329,6 +332,25 @@ export default function App() {
     autoSaveGame(result.state);
     setSavedGames(loadSavedGames());
   };
+
+  // Drive basic-strategy AI players during local Pass & Play games.
+  useEffect(() => {
+    if (mode !== 'local' || screen !== 'GAME' || !gameState) return;
+    const decision = chooseAiAction(gameState);
+    if (!decision) return;
+    const timer = window.setTimeout(() => {
+      const result = applyGameAction(gameState, decision.playerId, decision.action);
+      if (!result.ok) {
+        setErrorMessage(result.error);
+        return;
+      }
+      setErrorMessage(null);
+      setGameState(result.state);
+      autoSaveGame(result.state);
+      setSavedGames(loadSavedGames());
+    }, 650);
+    return () => window.clearTimeout(timer);
+  }, [mode, screen, gameState]);
 
   const handleSaveGame = (customName: string, downloadJson: boolean = false) => {
     if (mode === 'online') {

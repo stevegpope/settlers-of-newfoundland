@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { applyGameAction, createInitialGameState, sanitizeStateForPlayer } from './src/shared/catanRules.ts';
+import { chooseAiAction, fillEmptySeatsWithAi, isAiPlayerId } from './src/shared/aiPlayer.ts';
 import type {
   ClientMessage,
   GameState,
@@ -37,6 +38,7 @@ interface Room {
   state: GameState | null;
   resumedFromSaveName: string | null;
   lastActivityAt: number;
+  aiTimer: NodeJS.Timeout | null;
 }
 
 const rooms = new Map<string, Room>();
@@ -142,6 +144,36 @@ function pickAvailableColor(players: LobbyPlayer[]): PlayerColor {
   return PLAYER_COLORS.find((c) => !used.has(c)) || 'crimson';
 }
 
+const AI_TURN_DELAY_MS = 650;
+
+function clearAiTimer(room: Room): void {
+  if (room.aiTimer) {
+    clearTimeout(room.aiTimer);
+    room.aiTimer = null;
+  }
+}
+
+function scheduleAiTurn(room: Room): void {
+  clearAiTimer(room);
+  if (room.status !== 'IN_GAME' || !room.state) return;
+  if (!chooseAiAction(room.state)) return;
+  room.aiTimer = setTimeout(() => {
+    room.aiTimer = null;
+    if (room.status !== 'IN_GAME' || !room.state) return;
+    const decision = chooseAiAction(room.state);
+    if (!decision) return;
+    const result = applyGameAction(room.state, decision.playerId, decision.action);
+    if (!result.ok) {
+      console.error(`AI action rejected (${decision.action.type}): ${result.error}`);
+      return;
+    }
+    room.state = result.state;
+    room.lastActivityAt = Date.now();
+    broadcastGameState(room);
+    scheduleAiTurn(room);
+  }, AI_TURN_DELAY_MS);
+}
+
 function handleMessage(client: ConnectedClient, raw: string): void {
   let msg: ClientMessage;
   try {
@@ -189,6 +221,7 @@ function handleMessage(client: ConnectedClient, raw: string): void {
         state: saved,
         resumedFromSaveName: msg.savedName || 'Saved Expedition',
         lastActivityAt: Date.now(),
+        aiTimer: null,
       };
       rooms.set(code, room);
 
@@ -224,6 +257,7 @@ function handleMessage(client: ConnectedClient, raw: string): void {
       state: null,
       resumedFromSaveName: null,
       lastActivityAt: Date.now(),
+      aiTimer: null,
     };
     rooms.set(code, room);
 
@@ -257,7 +291,7 @@ function handleMessage(client: ConnectedClient, raw: string): void {
 
     if (!seat && room.resumedFromSaveName) {
       // Auto-claim first unclaimed seat if only 1 left, otherwise let them pick in waiting room
-      const unclaimed = room.players.filter((p) => p.claimedByToken === null);
+      const unclaimed = room.players.filter((p) => p.claimedByToken === null && !isAiPlayerId(p.id));
       if (unclaimed.length === 1) {
         seat = unclaimed[0];
         seat.claimedByToken = msg.clientToken;
@@ -291,7 +325,7 @@ function handleMessage(client: ConnectedClient, raw: string): void {
       }
     } else if (room.status === 'IN_GAME') {
       // Allow joining an unclaimed seat in progress if any exist
-      const unclaimed = room.players.find((p) => p.claimedByToken === null);
+      const unclaimed = room.players.find((p) => p.claimedByToken === null && !isAiPlayerId(p.id));
       if (unclaimed) {
         unclaimed.claimedByToken = msg.clientToken;
         unclaimed.connected = true;
@@ -334,6 +368,10 @@ function handleMessage(client: ConnectedClient, raw: string): void {
     const targetSeat = room.players.find((p) => p.seatIndex === msg.seatIndex);
     if (!targetSeat) {
       sendJson(client.ws, { type: 'ERROR', message: 'Seat does not exist.' });
+      return;
+    }
+    if (isAiPlayerId(targetSeat.id)) {
+      sendJson(client.ws, { type: 'ERROR', message: 'AI seats cannot be claimed.' });
       return;
     }
     if (targetSeat.claimedByToken && targetSeat.claimedByToken !== client.clientToken) {
@@ -403,41 +441,56 @@ function handleMessage(client: ConnectedClient, raw: string): void {
       sendJson(client.ws, { type: 'ERROR', message: 'Only the room host can start the game.' });
       return;
     }
-    if (room.players.length < 2) {
-      sendJson(client.ws, { type: 'ERROR', message: 'At least 2 players are required to start.' });
-      return;
-    }
-
     if (room.resumedFromSaveName && room.state) {
       room.status = 'IN_GAME';
       room.state.updatedAt = Date.now();
       broadcastRoomLobby(room);
       broadcastGameState(room);
+      scheduleAiTurn(room);
       return;
     }
 
+    let setupPlayers = room.players.map((p) => ({ id: p.id, name: p.name, color: p.color }));
+    if (setupPlayers.length < room.maxPlayers) {
+      setupPlayers = fillEmptySeatsWithAi(setupPlayers, room.maxPlayers);
+      for (const setup of setupPlayers) {
+        if (!room.players.some((p) => p.id === setup.id)) {
+          room.players.push({
+            seatIndex: room.players.length,
+            id: setup.id,
+            name: setup.name,
+            color: setup.color,
+            connected: true,
+            isHost: false,
+            claimedByToken: null,
+          });
+        }
+      }
+    }
     room.status = 'IN_GAME';
-    room.state = createInitialGameState(
-      room.players.map((p) => ({ id: p.id, name: p.name, color: p.color })),
-      room.mapVariant
-    );
+    room.state = createInitialGameState(setupPlayers, room.mapVariant);
     broadcastRoomLobby(room);
     broadcastGameState(room);
+    scheduleAiTurn(room);
     return;
   }
 
   if (msg.type === 'GAME_ACTION') {
-    if (room.status !== 'IN_GAME' || !room.state || !mySeat) {
+    if (room.status !== 'IN_GAME' || !room.state || !mySeat || isAiPlayerId(mySeat.id)) {
       sendJson(client.ws, { type: 'ERROR', message: 'Game is not active.' });
       return;
     }
+    clearAiTimer(room);
     const result = applyGameAction(room.state, mySeat.id, msg.action);
     if (!result.ok) {
       sendJson(client.ws, { type: 'ERROR', message: result.error });
+      scheduleAiTurn(room);
       return;
     }
     room.state = result.state;
+    room.lastActivityAt = Date.now();
     broadcastGameState(room);
+    scheduleAiTurn(room);
     return;
   }
 
@@ -541,6 +594,7 @@ async function startServer() {
       const anyConnected = room.players.some((p) => p.connected);
       const maxIdle = anyConnected ? 4 * 60 * 60 * 1000 : 45 * 60 * 1000;
       if (now - room.lastActivityAt > maxIdle) {
+        clearAiTimer(room);
         rooms.delete(code);
       }
     }
