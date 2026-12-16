@@ -1,5 +1,6 @@
 import express from 'express';
 import http from 'node:http';
+import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,11 +22,29 @@ const __dirname = path.dirname(__filename);
 const PORT = Number(process.env.PORT) || 3000;
 const PLAYER_COLORS: PlayerColor[] = ['crimson', 'cobalt', 'gold', 'emerald'];
 
+interface ClientSocket {
+  readyState: number;
+  send(data: string): void;
+  close(): void;
+  terminate(): void;
+  ping(): void;
+}
+
+interface HttpSession {
+  id: string;
+  client: ConnectedClient;
+  queue: ServerMessage[];
+  waiter: { finish: () => void } | null;
+}
+
 interface ConnectedClient {
-  ws: WebSocket;
+  ws: ClientSocket;
+  transport: 'ws' | 'http';
   clientToken: string | null;
   roomCode: string | null;
   isAlive: boolean;
+  lastSeen: number;
+  httpSession?: HttpSession;
 }
 
 interface Room {
@@ -43,6 +62,7 @@ interface Room {
 
 const rooms = new Map<string, Room>();
 const clients = new Set<ConnectedClient>();
+const httpSessions = new Map<string, HttpSession>();
 
 function generateRoomCode(): string {
   const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -56,7 +76,7 @@ function generateRoomCode(): string {
   return Math.random().toString(36).slice(2, 6).toUpperCase();
 }
 
-function sendJson(ws: WebSocket, msg: ServerMessage): void {
+function sendJson(ws: ClientSocket, msg: ServerMessage): void {
   if (ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(msg));
   }
@@ -506,9 +526,132 @@ function handleMessage(client: ConnectedClient, raw: string): void {
   }
 }
 
+function flushHttpWaiter(session: HttpSession): void {
+  const waiter = session.waiter;
+  if (!waiter) return;
+  session.waiter = null;
+  waiter.finish();
+}
+
+function removeHttpSession(session: HttpSession): void {
+  if (!httpSessions.has(session.id)) return;
+  httpSessions.delete(session.id);
+  flushHttpWaiter(session);
+  session.client.ws.close();
+  detachClientFromRoom(session.client);
+  clients.delete(session.client);
+  if (session.client.httpSession === session) {
+    session.client.httpSession = undefined;
+  }
+}
+
+function createHttpSession(): HttpSession {
+  const id = randomUUID();
+  let session!: HttpSession;
+  const socket: ClientSocket = {
+    readyState: WebSocket.OPEN,
+    send(data: string) {
+      try {
+        session.queue.push(JSON.parse(data) as ServerMessage);
+      } catch {
+        return;
+      }
+      flushHttpWaiter(session);
+    },
+    close() {
+      socket.readyState = WebSocket.CLOSED;
+    },
+    terminate() {
+      socket.readyState = WebSocket.CLOSED;
+    },
+    ping() {},
+  };
+  const client: ConnectedClient = {
+    ws: socket,
+    transport: 'http',
+    clientToken: null,
+    roomCode: null,
+    isAlive: true,
+    lastSeen: Date.now(),
+  };
+  session = { id, client, queue: [], waiter: null };
+  client.httpSession = session;
+  httpSessions.set(id, session);
+  clients.add(client);
+  return session;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json());
+
+  // HTTP long-poll transport used when WebSocket upgrades are unavailable (for example behind some proxies).
+  app.post('/api/transport/connect', (_req, res) => {
+    const session = createHttpSession();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ id: session.id });
+  });
+
+  app.post('/api/transport/send', (req, res) => {
+    const sessionId = typeof req.body?.id === 'string' ? req.body.id : '';
+    const session = sessionId ? httpSessions.get(sessionId) : undefined;
+    if (!session) {
+      res.status(404).json({ error: 'Transport session not found.' });
+      return;
+    }
+    const message = req.body?.message;
+    if (!message || typeof message !== 'object') {
+      res.status(400).json({ error: 'Message is required.' });
+      return;
+    }
+    session.client.lastSeen = Date.now();
+    handleMessage(session.client, JSON.stringify(message));
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  });
+
+  app.post('/api/transport/disconnect', (req, res) => {
+    const sessionId = typeof req.body?.id === 'string' ? req.body.id : '';
+    const session = sessionId ? httpSessions.get(sessionId) : undefined;
+    if (session) removeHttpSession(session);
+    res.json({ ok: true });
+  });
+
+  app.get('/api/transport/poll', async (req, res) => {
+    const sessionId = typeof req.query.id === 'string' ? req.query.id : '';
+    const session = sessionId ? httpSessions.get(sessionId) : undefined;
+    if (!session) {
+      res.status(404).json({ error: 'Transport session not found.' });
+      return;
+    }
+    session.client.lastSeen = Date.now();
+
+    if (session.queue.length === 0) {
+      const waitMs = Math.min(20000, Math.max(0, Number(req.query.wait) || 15000));
+      await new Promise<void>((resolve) => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          windowClearTimeout(timer);
+          if (session.waiter?.finish === finish) session.waiter = null;
+          resolve();
+        };
+        const timer = setTimeout(finish, waitMs);
+        session.waiter = { finish };
+        req.on('close', finish);
+      });
+    }
+
+    if (res.writableEnded) return;
+    if (!httpSessions.has(session.id)) {
+      res.status(404).json({ error: 'Transport session not found.' });
+      return;
+    }
+    session.client.lastSeen = Date.now();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ messages: session.queue.splice(0, 100) });
+  });
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, activeRooms: rooms.size });
@@ -556,9 +699,11 @@ async function startServer() {
   wss.on('connection', (ws) => {
     const client: ConnectedClient = {
       ws,
+      transport: 'ws',
       clientToken: null,
       roomCode: null,
       isAlive: true,
+      lastSeen: Date.now(),
     };
     clients.add(client);
 
@@ -579,7 +724,13 @@ async function startServer() {
   // Periodic heartbeat & stale room cleanup
   setInterval(() => {
     const now = Date.now();
-    for (const c of clients) {
+    for (const c of Array.from(clients)) {
+      if (c.transport === 'http') {
+        if (c.httpSession && now - c.lastSeen > 90000) {
+          removeHttpSession(c.httpSession);
+        }
+        continue;
+      }
       if (!c.isAlive) {
         c.ws.terminate();
         continue;
