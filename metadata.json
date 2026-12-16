@@ -1,0 +1,6 @@
+{
+  "name": "Settlers of Newfoundland",
+  "description": "Web-based Settlers of Catan reimagined on the island of Newfoundland with Wi-Fi multiplayer, Pass-and-Play, and local saved games.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
