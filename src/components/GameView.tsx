@@ -533,19 +533,81 @@ export const GameView: React.FC<GameViewProps> = ({
 
   return (
     <div className="h-dvh lg:h-auto lg:min-h-screen bg-[#0B1E30] text-[#1A242F] flex flex-col overflow-hidden lg:overflow-visible">
+      {/* Mobile Portrait Suggest Landscape */}
+      {showRotatePrompt && (
+        <div className="lg:hidden portrait:flex landscape:hidden fixed inset-0 z-50 flex-col items-center justify-center gap-4 bg-[#07131E]/95 px-6 text-center backdrop-blur-md">
+          <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[#DFC89A]/15 text-[#DFC89A]">
+            <Smartphone className="h-10 w-10 -rotate-90" />
+          </div>
+          <div className="space-y-1.5">
+            <h2 className="font-display text-2xl font-bold text-[#F7F3EA]">Turn your phone sideways</h2>
+            <p className="text-sm text-[#A8B8C8]">The board and table fit best in landscape.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowRotatePrompt(false)}
+            className="rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-[#E2E8F0] hover:bg-white/15 transition-colors"
+          >
+            Play in portrait anyway
+          </button>
+        </div>
+      )}
+
       {/* Top Bar */}
-      <header className="w-full border-b border-white/10 bg-[#081726]/95 px-4 md:px-6 py-3 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-4 min-w-0">
-          <span className="font-display text-lg font-bold text-[#F7F3EA] whitespace-nowrap shrink-0">
-            Settlers of Newfoundland
+      <header className="w-full shrink-0 border-b border-white/10 bg-[#081726]/95 px-3 py-1.5 lg:px-6 lg:py-3 flex items-center justify-between gap-2 lg:gap-4">
+        {/* Mobile Compact Bar */}
+        <div className="flex lg:hidden items-center gap-2 w-full min-w-0">
+          <span className="font-display text-sm font-bold text-[#F7F3EA] whitespace-nowrap shrink-0">
+            Newfoundland
           </span>
-          <span className="hidden sm:inline text-xs text-[#A8B8C8] font-mono-num whitespace-nowrap truncate">
-            {mode === 'online' ? `Room ${roomCode}` : 'Pass & Play'} · Turn {state.turnNumber} ·{' '}
-            {state.mapVariant === 'stock' ? 'Stock Island' : 'Shuffled'}
-          </span>
+          {activePlayer && (
+            <span className="flex items-center gap-1.5 min-w-0 text-[11px] text-[#A8B8C8] font-mono-num">
+              <span
+                className="h-2 w-2 rounded-full shrink-0"
+                style={{ backgroundColor: PLAYER_COLOR_META[activePlayer.color].hex }}
+              />
+              <span className="truncate">
+                Turn {state.turnNumber} · {activePlayer.name}
+              </span>
+            </span>
+          )}
+          <div className="ml-auto flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              aria-label="Save game"
+              onClick={() => {
+                setSaveName(`Turn ${state.turnNumber} · Newfoundland`);
+                setShowSaveModal(true);
+              }}
+              className="p-2 rounded-lg bg-white/10 text-[#E2E8F0] hover:bg-white/15 transition-colors"
+            >
+              <Save className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="Game menu"
+              data-testid="mobile-menu-button"
+              onClick={() => setMobileSheet('menu')}
+              className="p-2 rounded-lg bg-white/10 text-[#E2E8F0] hover:bg-white/15 transition-colors"
+            >
+              <MenuIcon className="h-4 w-4" />
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Desktop Bar */}
+        <div className="hidden lg:flex items-center justify-between gap-4 w-full">
+          <div className="flex items-center gap-4 min-w-0">
+            <span className="font-display text-lg font-bold text-[#F7F3EA] whitespace-nowrap shrink-0">
+              Settlers of Newfoundland
+            </span>
+            <span className="hidden sm:inline text-xs text-[#A8B8C8] font-mono-num whitespace-nowrap truncate">
+              {mode === 'online' ? `Room ${roomCode}` : 'Pass & Play'} · Turn {state.turnNumber} ·{' '}
+              {state.mapVariant === 'stock' ? 'Stock Island' : 'Shuffled'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -582,33 +644,34 @@ export const GameView: React.FC<GameViewProps> = ({
             <LogOut className="w-3.5 h-3.5" />
             Leave
           </button>
+          </div>
         </div>
       </header>
 
       {/* Main Tabletop Grid */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto p-3 md:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <main className="flex-1 min-h-0 max-w-[1440px] w-full mx-auto p-2 lg:p-5 flex flex-row lg:grid lg:grid-cols-12 gap-2 lg:gap-4 items-stretch lg:items-stretch">
         {/* Left/Center Board Stage */}
-        <div className="lg:col-span-8 flex flex-col gap-3 min-w-0">
+        <div className="lg:col-span-8 flex flex-1 lg:flex-none flex-col gap-1.5 lg:gap-3 min-w-0 min-h-0">
           {/* Prompt & Dice Strip */}
-          <div className="rounded-xl bg-[#FAF6EE] border border-[#DED3BD] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-md">
-            <div className="flex items-center gap-3 min-w-0">
+          <div className="shrink-0 rounded-xl bg-[#FAF6EE] border border-[#DED3BD] px-2.5 py-1.5 lg:px-4 lg:py-3 flex items-center justify-between gap-2 lg:gap-3 shadow-md">
+            <div className="flex items-center gap-2 lg:gap-3 min-w-0 flex-1">
               {activePlayer && (
                 <span
-                  className="w-3.5 h-3.5 rounded-full shrink-0"
+                  className="w-2.5 h-2.5 lg:w-3.5 lg:h-3.5 rounded-full shrink-0"
                   style={{ backgroundColor: PLAYER_COLOR_META[activePlayer.color].hex }}
                 />
               )}
-              <span className="text-sm font-semibold text-[#152432] leading-snug">
+              <span className="text-[11px] lg:text-sm font-semibold text-[#152432] leading-tight line-clamp-2 lg:leading-snug">
                 {getPromptText()}
               </span>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-1.5 lg:gap-3 shrink-0">
               {state.dice && (
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1 lg:gap-1.5 scale-90 lg:scale-100 origin-right">
                   <DiceFace value={state.dice[0]} />
                   <DiceFace value={state.dice[1]} />
-                  <span className="ml-1 font-mono-num text-sm font-bold text-[#152432]">
+                  <span className="ml-0.5 lg:ml-1 font-mono-num text-xs lg:text-sm font-bold text-[#152432]">
                     = {state.dice[0] + state.dice[1]}
                   </span>
                 </div>
@@ -617,10 +680,19 @@ export const GameView: React.FC<GameViewProps> = ({
                 <button
                   type="button"
                   onClick={() => dispatchWithSound({ type: 'ROLL_DICE' })}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#C26D2D] text-white text-sm font-semibold hover:bg-[#AD5E23] transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 lg:px-4 lg:py-2 rounded-lg bg-[#C26D2D] text-white text-xs lg:text-sm font-semibold hover:bg-[#AD5E23] transition-colors whitespace-nowrap shrink-0"
                 >
-                  <Dices className="w-4 h-4" />
+                  <Dices className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
                   Roll Dice
+                </button>
+              )}
+              {isMyTurn && state.subPhase === 'MAIN_ACTION' && (
+                <button
+                  type="button"
+                  onClick={() => dispatchWithSound({ type: 'END_TURN' })}
+                  className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#17334D] text-white text-xs font-semibold hover:bg-[#20496B] transition-colors whitespace-nowrap shrink-0"
+                >
+                  End Turn
                 </button>
               )}
             </div>
@@ -641,7 +713,7 @@ export const GameView: React.FC<GameViewProps> = ({
 
           {/* Incoming Player Trade Banner */}
           {showIncomingTrade && activeOffer && offerFromPlayer && (
-            <div className="rounded-xl bg-[#FFFDF8] border border-[#C26D2D] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-md">
+            <div className="shrink-0 rounded-xl bg-[#FFFDF8] border border-[#C26D2D] px-3 py-2 lg:px-4 lg:py-3 flex flex-wrap items-center justify-between gap-2 lg:gap-3 shadow-md">
               <div className="text-sm text-[#152432]">
                 <strong>{offerFromPlayer.name}</strong> offers{' '}
                 <span className="font-semibold">
@@ -693,7 +765,7 @@ export const GameView: React.FC<GameViewProps> = ({
           )}
 
           {/* Newfoundland SVG Board */}
-          <div className="flex-1 min-h-[420px] relative">
+          <div className="flex-1 min-h-0 relative rounded-2xl overflow-hidden">
             <NewfoundlandBoard
               state={state}
               yourPlayerId={myPlayer?.id || null}
@@ -708,24 +780,24 @@ export const GameView: React.FC<GameViewProps> = ({
               onSelectHex={handleSelectHex}
             />
             {pendingSpot && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-5 z-10 flex justify-center px-3">
+              <div className="pointer-events-none absolute inset-x-0 bottom-2 lg:bottom-5 z-10 flex justify-center px-2 lg:px-3">
                 <div
                   data-testid="confirm-placement-bar"
                   role="dialog"
                   aria-label="Confirm placement"
-                  className="pointer-events-auto flex items-center gap-1.5 sm:gap-2.5 rounded-full bg-[#081726]/90 backdrop-blur-md border border-[#DFC89A]/50 shadow-lg shadow-black/30 pl-3.5 sm:pl-5 pr-2 py-1.5 text-[#F7F3EA]"
+                  className="pointer-events-auto flex items-center gap-1.5 sm:gap-2.5 rounded-full bg-[#081726]/90 backdrop-blur-md border border-[#DFC89A]/50 shadow-lg shadow-black/30 pl-2.5 sm:pl-5 pr-1.5 sm:pr-2 py-1 lg:py-1.5 text-[#F7F3EA]"
                 >
-                  <span className="text-xs sm:text-sm font-semibold tracking-wide whitespace-nowrap">
+                  <span className="text-[11px] sm:text-sm font-semibold tracking-wide whitespace-nowrap">
                     {pendingConfirmLabel}
                   </span>
-                  <span className="hidden md:inline text-[11px] text-[#B5C5D6] whitespace-nowrap">
+                  <span className="hidden lg:inline text-[11px] text-[#B5C5D6] whitespace-nowrap">
                     Enter ↵ · Esc
                   </span>
                   <button
                     type="button"
                     data-testid="confirm-placement"
                     onClick={confirmPendingSpot}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#DFC89A] text-[#16222E] pl-3 pr-3.5 py-1.5 text-xs font-bold uppercase tracking-wide hover:bg-[#EFDDB8] active:scale-[0.98] transition-colors"
+                    className="inline-flex items-center gap-1 rounded-full bg-[#DFC89A] text-[#16222E] pl-2.5 pr-3 py-1 lg:pl-3 lg:pr-3.5 lg:py-1.5 text-[11px] lg:text-xs font-bold uppercase tracking-wide hover:bg-[#EFDDB8] active:scale-[0.98] transition-colors"
                   >
                     <Check className="w-3.5 h-3.5" />
                     Confirm
@@ -734,7 +806,7 @@ export const GameView: React.FC<GameViewProps> = ({
                     type="button"
                     data-testid="cancel-placement"
                     onClick={cancelPendingSpot}
-                    className="rounded-full px-2.5 py-1.5 text-xs font-semibold text-[#C7D3E0] hover:text-white hover:bg-white/10 transition-colors"
+                    className="rounded-full px-2 lg:px-2.5 py-1 lg:py-1.5 text-[11px] lg:text-xs font-semibold text-[#C7D3E0] hover:text-white hover:bg-white/10 transition-colors"
                   >
                     Cancel
                   </button>
